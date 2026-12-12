@@ -1,4 +1,5 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:restaurant/constant/constant.dart';
+import 'package:restaurant/utils/timestamp.dart';
 import 'package:restaurant/models/cart_product_model.dart';
 import 'package:restaurant/models/cashback_model.dart';
 import 'package:restaurant/models/driver_cashback_model.dart';
@@ -45,6 +46,8 @@ class OrderModel {
   String? platformFee;
   /// e.g. shiprocket / shiprocket_pending
   String? deliveryPartner;
+  /// Finer step text from the backend (Order Ready, Driver at Restaurant, ...). status is unchanged.
+  String? stageLabel;
   ShiprocketInfo? shiprocket;
   OrderModel(
       {this.address,
@@ -125,72 +128,108 @@ class OrderModel {
     return phone != null && phone.isNotEmpty;
   }
 
+  static String? _normalizeStatus(dynamic raw) {
+    final s = raw?.toString();
+    if (s == null || s.isEmpty) return s;
+    const map = <String, String>{
+      'ORDER_PLACED': Constant.orderPlaced,
+      'ORDER_ACCEPTED': Constant.orderAccepted,
+      'ORDER_REJECTED': Constant.orderRejected,
+      'ORDER_CANCELLED': Constant.orderCancelled,
+      'DRIVER_PENDING': Constant.driverPending,
+      'DRIVER_ACCEPTED': Constant.driverAccepted,
+      'DRIVER_REJECTED': Constant.driverRejected,
+      'ORDER_SHIPPED': Constant.orderShipped,
+      'IN_TRANSIT': Constant.orderInTransit,
+      'ORDER_COMPLETED': Constant.orderCompleted,
+      'NO_RIDER': Constant.noRiderAvailable,
+    };
+    return map[s] ?? s;
+  }
+
   OrderModel.fromJson(Map<String, dynamic> json) {
-    address = json['address'] != null ? ShippingAddress.fromJson(json['address']) : null;
-    status = json['status'];
-    couponId = json['couponId'];
-    vendorID = json['vendorID'];
-    driverID = json['driverID'];
-    discount = json['discount'];
-    authorID = json['authorID'];
-    estimatedTimeToPrepare = json['estimatedTimeToPrepare'];
-    createdAt = json['createdAt'];
-    triggerDelivery = json['triggerDelevery'] ?? Timestamp.now();
-    paymentMethod = json['payment_method'];
-    if (json['products'] != null) {
+    address = json['address'] is Map ? ShippingAddress.fromJson(Map<String, dynamic>.from(json['address'])) : null;
+    status = _normalizeStatus(json['statusLabel'] ?? json['status']);
+    couponId = json['couponId']?.toString();
+    vendorID = (json['vendorID'] ?? json['vendorId'])?.toString();
+    driverID = (json['driverID'] ?? json['driverId'])?.toString();
+    discount = json['discount'] is num ? json['discount'] : num.tryParse(json['discount']?.toString() ?? '');
+    authorID = (json['authorID'] ?? json['customerId'])?.toString();
+    estimatedTimeToPrepare = json['estimatedTimeToPrepare']?.toString();
+    createdAt = Timestamp.parse(json['createdAt']);
+    triggerDelivery = Timestamp.parse(json['triggerDelevery'] ?? json['triggerDelivery'] ?? json['dispatchStartedAt']) ?? Timestamp.now();
+    paymentMethod = (json['payment_method'] ?? json['paymentMethod'])?.toString();
+    final rawProducts = json['products'] ?? json['items'];
+    if (rawProducts is List) {
       products = <CartProductModel>[];
-      json['products'].forEach((v) {
-        products!.add(CartProductModel.fromJson(v));
-      });
+      for (final v in rawProducts) {
+        if (v is Map) {
+          products!.add(CartProductModel.fromJson(Map<String, dynamic>.from(v)));
+        }
+      }
     }
-    adminCommissionType = json['adminCommissionType'];
-    vendor = json['vendor'] != null ? VendorModel.fromJson(json['vendor']) : null;
-    id = json['id'];
-    adminCommission = json['adminCommission'];
-    couponCode = json['couponCode'];
-    specialDiscount = json['specialDiscount'];
-    deliveryCharge = json['deliveryCharge'].toString().isEmpty ? "0.0" : json['deliveryCharge'] ?? '0.0';
-    scheduleTime = json['scheduleTime'];
-    tipAmount = json['tip_amount'].toString().isEmpty ? "0.0" : json['tip_amount'] ?? "0.0";
-    notes = json['notes'];
-    author = json['author'] != null ? UserModel.fromJson(json['author']) : null;
-    driver = json['driver'] != null ? UserModel.fromJson(json['driver']) : null;
+    adminCommissionType = json['adminCommissionType']?.toString();
+    vendor = json['vendor'] is Map ? VendorModel.fromJson(Map<String, dynamic>.from(json['vendor'])) : null;
+    id = json['id']?.toString();
+    adminCommission = json['adminCommission']?.toString();
+    couponCode = json['couponCode']?.toString();
+    specialDiscount = json['specialDiscount'] is Map ? Map<String, dynamic>.from(json['specialDiscount']) : null;
+    final rawDelivery = json['deliveryCharge']?.toString() ?? '';
+    deliveryCharge = rawDelivery.isEmpty ? '0.0' : rawDelivery;
+    scheduleTime = Timestamp.parse(json['scheduleTime']);
+    final rawTip = (json['tip_amount'] ?? json['tipAmount'])?.toString() ?? '';
+    tipAmount = rawTip.isEmpty ? '0.0' : rawTip;
+    notes = json['notes']?.toString();
+    final rawAuthor = json['author'] ?? json['customer'];
+    author = rawAuthor is Map ? UserModel.fromJson(Map<String, dynamic>.from(rawAuthor)) : null;
+    driver = json['driver'] is Map ? UserModel.fromJson(Map<String, dynamic>.from(json['driver'])) : null;
     takeAway = json['takeAway'];
-    rejectedByDrivers = json['rejectedByDrivers'] ?? [];
-    cashback = json['cashback'] != null ? CashbackModel.fromJson(json['cashback']) : null;
-    driverCashback = json['driverCashback'] != null ? DriverCashbackModel.fromJson(json['driverCashback']) : null;
+    rejectedByDrivers = json['rejectedByDrivers'] is List ? json['rejectedByDrivers'] : [];
+    cashback = json['cashback'] is Map ? CashbackModel.fromJson(Map<String, dynamic>.from(json['cashback'])) : null;
+    driverCashback = json['driverCashback'] is Map ? DriverCashbackModel.fromJson(Map<String, dynamic>.from(json['driverCashback'])) : null;
     isFreeDelivery = json['isFreeDelivery'] ?? false;
-    if (json['taxSetting'] != null) {
+    final rawTaxSetting = json['taxSetting'] ?? json['taxLines'];
+    if (rawTaxSetting is List) {
       taxSetting = <TaxModel>[];
-      json['taxSetting'].forEach((v) {
-        taxSetting!.add(TaxModel.fromJson(v));
-      });
+      for (final v in rawTaxSetting) {
+        if (v is Map) {
+          taxSetting!.add(TaxModel.fromJson(Map<String, dynamic>.from(v)));
+        }
+      }
     }
-    if (json['platformTax'] != null) {
+    if (json['platformTax'] is List) {
       platformTax = <TaxModel>[];
-      json['platformTax'].forEach((v) {
-        platformTax!.add(TaxModel.fromJson(v));
-      });
+      for (final v in json['platformTax']) {
+        if (v is Map) {
+          platformTax!.add(TaxModel.fromJson(Map<String, dynamic>.from(v)));
+        }
+      }
     }
-    if (json['packagingTax'] != null) {
+    if (json['packagingTax'] is List) {
       packagingTax = <TaxModel>[];
-      json['packagingTax'].forEach((v) {
-        packagingTax!.add(TaxModel.fromJson(v));
-      });
+      for (final v in json['packagingTax']) {
+        if (v is Map) {
+          packagingTax!.add(TaxModel.fromJson(Map<String, dynamic>.from(v)));
+        }
+      }
     }
 
-    if (json['driverDeliveryTax'] != null) {
+    if (json['driverDeliveryTax'] is List) {
       driverDeliveryTax = <TaxModel>[];
-      json['driverDeliveryTax'].forEach((v) {
-        driverDeliveryTax!.add(TaxModel.fromJson(v));
-      });
+      for (final v in json['driverDeliveryTax']) {
+        if (v is Map) {
+          driverDeliveryTax!.add(TaxModel.fromJson(Map<String, dynamic>.from(v)));
+        }
+      }
     }
-    taxScope = json['taxScope'];
-    platformFee = json['platformFee'];
+    taxScope = json['taxScope']?.toString();
+    platformFee = json['platformFee']?.toString();
     isPosOrder = json['isPosOrder'] ?? false;
     deliveryPartner = json['deliveryPartner']?.toString();
-    shiprocket = json['shiprocket'] != null
-        ? ShiprocketInfo.fromJson(Map<String, dynamic>.from(json['shiprocket'] as Map))
+    stageLabel = json['stageLabel']?.toString();
+    final rawShiprocket = json['shiprocket'] ?? json['partnerData'];
+    shiprocket = rawShiprocket is Map
+        ? ShiprocketInfo.fromJson(Map<String, dynamic>.from(rawShiprocket))
         : null;
   }
 

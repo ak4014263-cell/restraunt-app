@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:restaurant/utils/timestamp.dart';
 
 class ConversationModel {
   String? id;
@@ -28,22 +28,29 @@ class ConversationModel {
   });
 
   factory ConversationModel.fromJson(Map<String, dynamic> parsedJson) {
+    final rawUrl = parsedJson['url'];
+    Url? parsedUrl;
+    if (rawUrl is Map) {
+      parsedUrl = Url.fromJson(rawUrl);
+    } else if (rawUrl is String && rawUrl.isNotEmpty) {
+      parsedUrl = Url(url: rawUrl, mime: parsedJson['mime']?.toString() ?? '');
+    } else if (!parsedJson.containsKey('url')) {
+      parsedUrl = Url();
+    }
     return ConversationModel(
-      id: parsedJson['id'] ?? '',
-      senderId: parsedJson['senderId'] ?? '',
-      receiverId: parsedJson['receiverId'] ?? '',
-      orderId: parsedJson['orderId'] ?? '',
+      id: parsedJson['id']?.toString() ?? '',
+      senderId: parsedJson['senderId']?.toString() ?? '',
+      receiverId: parsedJson['receiverId']?.toString() ?? '',
+      orderId: (parsedJson['orderId'] ?? parsedJson['threadId'])?.toString() ?? '',
       message: parsedJson['message'] ?? '',
       messageType: parsedJson['messageType'] ?? '',
       videoThumbnail: parsedJson['videoThumbnail'] ?? '',
-      url: parsedJson.containsKey('url')
-          ? parsedJson['url'] != null
-              ? Url.fromJson(parsedJson['url'])
-              : null
-          : Url(),
-      createdAt: parsedJson['createdAt'] ?? Timestamp.now(),
+      url: parsedUrl,
+      createdAt: Timestamp.parse(parsedJson['createdAt']) ?? Timestamp.now(),
       seen: parsedJson['seen'],
-      recordingTimer: parsedJson['recordingTimer'],
+      recordingTimer: parsedJson['recordingTimer'] is int
+          ? parsedJson['recordingTimer']
+          : int.tryParse(parsedJson['recordingTimer']?.toString() ?? ''),
     );
   }
 

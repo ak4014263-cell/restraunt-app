@@ -9,12 +9,13 @@ class WithdrawMethodModel {
   WithdrawMethodModel({this.id, this.userId, this.flutterWave, this.stripe, this.razorpay, this.paypal});
 
   WithdrawMethodModel.fromJson(Map<String, dynamic> json) {
-    id = json['id'] ?? "";
-    userId = json['userId'] ?? "";
-    flutterWave = json['flutterwave'] != null ? FlutterWave.fromJson(json['flutterwave']) : null;
-    stripe = json['stripe'] != null ? Stripe.fromJson(json['stripe']) : null;
-    razorpay = json['razorpay'] != null ? RazorpayModel.fromJson(json['razorpay']) : null;
-    paypal = json['paypal'] != null ? Paypal.fromJson(json['paypal']) : null;
+    id = json['id']?.toString() ?? "";
+    userId = json['userId']?.toString() ?? "";
+    final payload = json['data'] is Map ? Map<String, dynamic>.from(json['data']) : json;
+    flutterWave = payload['flutterwave'] is Map ? FlutterWave.fromJson(Map<String, dynamic>.from(payload['flutterwave'])) : null;
+    stripe = payload['stripe'] is Map ? Stripe.fromJson(Map<String, dynamic>.from(payload['stripe'])) : null;
+    razorpay = payload['razorpay'] is Map ? RazorpayModel.fromJson(Map<String, dynamic>.from(payload['razorpay'])) : null;
+    paypal = payload['paypal'] is Map ? Paypal.fromJson(Map<String, dynamic>.from(payload['paypal'])) : null;
   }
 
   Map<String, dynamic> toJson() {

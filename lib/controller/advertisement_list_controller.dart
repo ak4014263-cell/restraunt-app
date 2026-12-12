@@ -14,7 +14,6 @@ import 'package:restaurant/utils/fire_store_utils.dart';
 class AdvertisementListController extends GetxController {
   @override
   void onInit() {
-    // TODO: implement onInit
     initCall();
     super.onInit();
   }
@@ -43,13 +42,15 @@ class AdvertisementListController extends GetxController {
           advertisementList.value = value;
           allAdvertisementList.value = value.toList();
           pendingAdvertisementList.value = advertisementList
-              .where((item) => (item.status == Constant.adsPending || item.status == Constant.adsUpdated) && item.isPaused != true && item.endDate!.toDate().isAfter(DateTime.now()))
+              .where((item) => (item.status == Constant.adsPending || item.status == Constant.adsUpdated) && item.isPaused != true && item.endDate != null && item.endDate!.toDate().isAfter(DateTime.now()))
               .toList();
           runningAdvertisementList.value = advertisementList
               .where((item) =>
                   (item.status == Constant.adsApproved) &&
                   item.isPaused != true &&
                   item.paymentStatus == true &&
+                  item.endDate != null &&
+                  item.startDate != null &&
                   item.endDate!.toDate().isAfter(DateTime.now()) &&
                   item.startDate!.toDate().isBefore(DateTime.now()))
               .toList();
@@ -57,10 +58,13 @@ class AdvertisementListController extends GetxController {
               .where((item) =>
                   (item.status == Constant.adsApproved) &&
                   item.isPaused != true &&
-                  (item.paymentStatus == false || (item.paymentStatus == true && item.startDate!.toDate().isAfter(DateTime.now()))) &&
+                  (item.paymentStatus == false || (item.paymentStatus == true && item.startDate != null && item.startDate!.toDate().isAfter(DateTime.now()))) &&
+                  item.endDate != null &&
                   !item.endDate!.toDate().isBefore(DateTime.now()))
               .toList();
-          pausedAdvertisementList.value = advertisementList.where((item) => (item.isPaused == true && item.status != Constant.adsCancel) && !item.endDate!.toDate().isBefore(DateTime.now())).toList();
+          pausedAdvertisementList.value = advertisementList
+              .where((item) => (item.isPaused == true && item.status != Constant.adsCancel) && (item.endDate == null || !item.endDate!.toDate().isBefore(DateTime.now())))
+              .toList();
           expiredAdvertisementList.value = advertisementList.where((item) => item.endDate != null && item.endDate!.toDate().isBefore(DateTime.now())).toList();
           cancelAdvertisementList.value = advertisementList.where((item) => item.status == Constant.adsCancel).toList();
         }
@@ -80,16 +84,22 @@ class AdvertisementListController extends GetxController {
 
   void removeAdvertisement(AdvertisementModel model) async {
     ShowToastDialog.showLoader("Please wait");
-    await FireStoreUtils.removeAdvertisement(model);
-    if (model.status == 'pending' || model.status == 'updated') {
-      pendingAdvertisementList.remove(model);
-    } else if (model.status == 'approved') {
-      runningAdvertisementList.remove(model);
-    } else if (model.endDate!.toDate().isBefore(DateTime.now())) {
-      expiredAdvertisementList.remove(model);
+    try {
+      await FireStoreUtils.removeAdvertisement(model);
+      bool matches(AdvertisementModel item) =>
+          identical(item, model) || (model.id != null && item.id == model.id);
+      advertisementList.removeWhere(matches);
+      allAdvertisementList.removeWhere(matches);
+      pendingAdvertisementList.removeWhere(matches);
+      runningAdvertisementList.removeWhere(matches);
+      appovedAdvertisementList.removeWhere(matches);
+      pausedAdvertisementList.removeWhere(matches);
+      expiredAdvertisementList.removeWhere(matches);
+      cancelAdvertisementList.removeWhere(matches);
+      update();
+    } finally {
+      ShowToastDialog.closeLoader();
     }
-    update();
-    ShowToastDialog.closeLoader();
   }
 
   Rx<TextEditingController> pauseNote = TextEditingController().obs;
@@ -112,8 +122,8 @@ class AdvertisementListController extends GetxController {
               ],
             ),
             positiveClick: () async {
-              if (pauseNote.value.text.isEmpty) {
-                ShowToastDialog.showLoader("Please enter pause note");
+              if (pauseNote.value.text.trim().isEmpty) {
+                ShowToastDialog.showToast("Please enter pause note");
               } else {
                 Get.back();
                 ShowToastDialog.showLoader("Please wait");

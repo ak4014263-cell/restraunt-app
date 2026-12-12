@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart' hide Constant;
+import 'package:restaurant/utils/timestamp.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -15,7 +15,6 @@ import 'package:restaurant/themes/responsive.dart';
 import 'package:restaurant/themes/round_button_fill.dart';
 import 'package:restaurant/themes/text_field_widget.dart';
 import 'package:restaurant/utils/dark_theme_provider.dart';
-import 'package:restaurant/utils/dynamic_traslator.dart';
 
 import 'package:restaurant/utils/fire_store_utils.dart';
 import 'package:restaurant/utils/translation_notifier.dart';

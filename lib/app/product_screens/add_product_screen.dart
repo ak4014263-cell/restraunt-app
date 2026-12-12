@@ -19,7 +19,6 @@ import 'package:restaurant/themes/responsive.dart';
 import 'package:restaurant/themes/round_button_fill.dart';
 import 'package:restaurant/themes/text_field_widget.dart';
 import 'package:restaurant/utils/dark_theme_provider.dart';
-import 'package:restaurant/utils/dynamic_traslator.dart';
 
 import 'package:restaurant/utils/fire_store_utils.dart';
 import 'package:restaurant/utils/network_image_widget.dart';

@@ -1,13 +1,12 @@
 import 'dart:convert';
 import 'dart:developer';
 import 'dart:io';
-import 'package:cloud_firestore/cloud_firestore.dart' hide Constant;
+import 'package:restaurant/utils/timestamp.dart';
 import 'package:dropdown_search/dropdown_search.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-import 'package:restaurant/constant/collection_name.dart';
 import 'package:restaurant/constant/constant.dart';
 import 'package:restaurant/constant/show_toast_dialog.dart';
 import 'package:restaurant/models/AttributesModel.dart';
@@ -71,16 +70,16 @@ class AddProductController extends GetxController {
 
   @override
   void onInit() {
-    // TODO: implement onInit
     getArgument();
     priceAndDiscountPriceListen();
     super.onInit();
   }
 
   void addAttribute(String id) {
-    ItemAttribute? itemAttribute = itemAttributes.value;
-    List<Attributes>? attributesList = itemAttribute!.attributes;
-    attributesList!.add(Attributes(attributeId: id, attributeOptions: []));
+    ItemAttribute itemAttribute = itemAttributes.value ?? ItemAttribute(attributes: [], variants: []);
+    itemAttribute.attributes ??= [];
+    itemAttribute.variants ??= [];
+    itemAttribute.attributes!.add(Attributes(attributeId: id, attributeOptions: []));
     itemAttributes.value = itemAttribute;
     update();
   }
@@ -90,13 +89,13 @@ class AddProductController extends GetxController {
 
   void priceAndDiscountPriceListen() {
     regularPriceController.value.addListener(() {
-      regularPrice.value = double.parse(regularPriceController.value.text.trim().isEmpty ? '0.0' : regularPriceController.value.text.trim());
+      regularPrice.value = double.tryParse(regularPriceController.value.text.trim()) ?? 0.0;
       if (discountPrice.value != 0.0 && regularPrice.value < discountPrice.value) {
         ShowToastDialog.showToast("Enter a regular price greater than the discount price.");
       }
     });
     discountedPriceController.value.addListener(() {
-      discountPrice.value = double.parse(discountedPriceController.value.text.trim().isEmpty ? '0.0' : discountedPriceController.value.text.trim());
+      discountPrice.value = double.tryParse(discountedPriceController.value.text.trim()) ?? 0.0;
 
       if (regularPrice.value != 0.0 && discountPrice.value > regularPrice.value) {
         isDiscountedPriceOk.value = true;
@@ -132,8 +131,9 @@ class AddProductController extends GetxController {
 
     await FireStoreUtils.getVendorCategoryById().then((value) {
       if (value != null) {
-        if (vendorModel.value.categoryID!.isNotEmpty) {
-          vendorCategoryList.value = value.where((category) => vendorModel.value.categoryID!.contains(category.id)).toList();
+        final categoryIds = vendorModel.value.categoryID ?? [];
+        if (categoryIds.isNotEmpty) {
+          vendorCategoryList.value = value.where((category) => categoryIds.contains(category.id)).toList();
         }
       }
     });
@@ -144,15 +144,14 @@ class AddProductController extends GetxController {
       }
     });
 
-    await FireStoreUtils.fireStore
-        .collection(CollectionName.vendorProducts)
-        .where('vendorID', isEqualTo: Constant.userModel!.vendorID)
-        .where('createdAt', isGreaterThan: Constant.userModel?.subscriptionPlan?.createdAt)
-        .get()
-        .then((value) {
-      for (var element in value.docs) {
-        ProductModel productModel = ProductModel.fromJson(element.data());
-        productList.add(productModel);
+    await FireStoreUtils.getProduct().then((value) {
+      if (value != null) {
+        final subCreatedAt = Constant.userModel?.subscriptionPlan?.createdAt;
+        for (var productModel in value) {
+          if (subCreatedAt == null || (productModel.createdAt != null && productModel.createdAt!.compareTo(subCreatedAt) > 0)) {
+            productList.add(productModel);
+          }
+        }
         log("ProductList :: ${productList.length}");
       }
     });
@@ -160,40 +159,43 @@ class AddProductController extends GetxController {
     dynamic argumentData = Get.arguments;
     if (argumentData != null) {
       productModel.value = argumentData['productModel'];
-      if (productModel.value.photos?.isEmpty == true && productModel.value.photo?.isNotEmpty == true) {
+      final existingPhotos = productModel.value.photos ?? [];
+      if (existingPhotos.isEmpty && productModel.value.photo?.isNotEmpty == true) {
         images.add(productModel.value.photo);
       } else {
-        for (var element in productModel.value.photos!) {
-          images.add(element);
-        }
+        images.addAll(existingPhotos);
       }
 
       isPublish.value = productModel.value.publish ?? false;
-      productTitleController.value.text = productModel.value.name.toString();
-      productDescriptionController.value.text = productModel.value.description.toString();
-      regularPriceController.value.text = productModel.value.price.toString();
-      discountedPriceController.value.text = productModel.value.disPrice.toString();
-      productQuantityController.value.text = productModel.value.quantity.toString();
+      productTitleController.value.text = productModel.value.name ?? '';
+      productDescriptionController.value.text = productModel.value.description ?? '';
+      regularPriceController.value.text = productModel.value.price ?? '';
+      discountedPriceController.value.text = productModel.value.disPrice ?? '';
+      productQuantityController.value.text = (productModel.value.quantity ?? 0).toString();
 
-      caloriesController.value.text = productModel.value.calories.toString();
-      gramsController.value.text = productModel.value.grams.toString();
-      fatsController.value.text = productModel.value.fats.toString();
-      proteinController.value.text = productModel.value.proteins.toString();
+      caloriesController.value.text = (productModel.value.calories ?? 0).toString();
+      gramsController.value.text = (productModel.value.grams ?? 0).toString();
+      fatsController.value.text = (productModel.value.fats ?? 0).toString();
+      proteinController.value.text = (productModel.value.proteins ?? 0).toString();
       isPureVeg.value = productModel.value.veg ?? true;
       isNonVeg.value = productModel.value.nonveg ?? false;
       takeAway.value = productModel.value.takeawayOption ?? false;
       if (productModel.value.productSpecification != null) {
         productModel.value.productSpecification!.forEach((key, value) {
-          specificationList.add(ProductSpecificationModel(lable: key, value: value));
+          specificationList.add(ProductSpecificationModel(lable: key, value: value?.toString() ?? ''));
         });
       }
 
-      itemAttributes.value = productModel.value.itemAttribute ?? ItemAttribute();
+      itemAttributes.value = productModel.value.itemAttribute ?? ItemAttribute(attributes: [], variants: []);
+      itemAttributes.value?.attributes ??= [];
+      itemAttributes.value?.variants ??= [];
 
-      if (productModel.value.itemAttribute != null) {
+      if (productModel.value.itemAttribute?.attributes != null) {
         for (var element in productModel.value.itemAttribute!.attributes!) {
-          AttributesModel attributesModel = attributesList.firstWhere((product) => product.id == element.attributeId);
-          selectedAttributesList.add(attributesModel);
+          final attributesModel = attributesList.where((product) => product.id == element.attributeId).firstOrNull;
+          if (attributesModel != null) {
+            selectedAttributesList.add(attributesModel);
+          }
         }
       }
 
@@ -203,8 +205,14 @@ class AddProductController extends GetxController {
         }
       }
 
-      for (var element in productModel.value.addOnsTitle!) {
-        addonsList.add(ProductSpecificationModel(lable: element, value: productModel.value.addOnsPrice![productModel.value.addOnsTitle!.indexOf(element)]));
+      final titles = productModel.value.addOnsTitle ?? [];
+      final prices = productModel.value.addOnsPrice ?? [];
+      for (int i = 0; i < titles.length; i++) {
+        final title = titles[i]?.toString() ?? '';
+        final price = i < prices.length ? (prices[i]?.toString() ?? '0') : '0';
+        if (title.isNotEmpty) {
+          addonsList.add(ProductSpecificationModel(lable: title, value: price));
+        }
       }
     }
 
@@ -242,77 +250,82 @@ class AddProductController extends GetxController {
       ShowToastDialog.showToast("Please enter valid discount price");
     } else if (productQuantityController.value.text.isEmpty) {
       ShowToastDialog.showToast("Please enter product quantity");
-    } else if (double.parse(regularPriceController.value.text.toString()) <= 0) {
+    } else if ((double.tryParse(regularPriceController.value.text.trim()) ?? 0.0) <= 0) {
       ShowToastDialog.showToast("Please enter valid regular price");
     } else {
       specification.clear();
       for (var element in specificationList) {
-        if (element.value!.isNotEmpty && element.lable!.isNotEmpty) {
+        if ((element.value ?? '').isNotEmpty && (element.lable ?? '').isNotEmpty) {
           specification.addEntries([MapEntry(element.lable.toString(), element.value)]);
         }
       }
 
-      // if (itemAttributes.value!.attributes!.isEmpty || itemAttributes.value!.variants!.isEmpty) {
-      //   itemAttributes.value = null;
-      // }
-
       ShowToastDialog.showLoader("Please wait");
-      for (int i = 0; i < images.length; i++) {
-        if (images[i].runtimeType == XFile) {
-          String url = await Constant.uploadUserImageToFireStorage(
-            File(images[i].path),
-            "profileImage/${FireStoreUtils.getCurrentUid()}",
-            File(images[i].path).path.split('/').last,
-          );
-          images.removeAt(i);
-          images.insert(i, url);
+      bool saved = false;
+      try {
+        for (int i = 0; i < images.length; i++) {
+          if (images[i] is XFile) {
+            String url = await Constant.uploadUserImageToFireStorage(
+              File(images[i].path),
+              "profileImage/${FireStoreUtils.getCurrentUid()}",
+              File(images[i].path).path.split('/').last,
+            );
+            images.removeAt(i);
+            images.insert(i, url);
+          }
         }
-      }
 
-      List listAddTitle = [];
-      List listAddPrice = [];
-      for (var element in addonsList) {
-        if (element.value!.isNotEmpty && element.lable!.isNotEmpty) {
-          listAddTitle.add(element.lable.toString());
-          listAddPrice.add(element.value.toString());
+        List listAddTitle = [];
+        List listAddPrice = [];
+        for (var element in addonsList) {
+          if ((element.value ?? '').isNotEmpty && (element.lable ?? '').isNotEmpty) {
+            listAddTitle.add(element.lable.toString());
+            listAddPrice.add(element.value.toString());
+          }
         }
-      }
 
-      productModel.value.photo = images.isNotEmpty ? images.first : "";
-      productModel.value.photos = images;
-      productModel.value.price = regularPriceController.value.text.toString();
-      productModel.value.disPrice = discountedPriceController.value.text.toString().isEmpty ? "0" : discountedPriceController.value.text.toString();
-      productModel.value.quantity = int.parse(productQuantityController.value.text);
-      productModel.value.description = productDescriptionController.value.text;
-      productModel.value.calories = int.parse(caloriesController.value.text.isEmpty ? "0" : caloriesController.value.text);
-      productModel.value.grams = int.parse(gramsController.value.text.isEmpty ? "0" : gramsController.value.text);
-      productModel.value.proteins = int.parse(proteinController.value.text.isEmpty ? "0" : proteinController.value.text);
-      productModel.value.fats = int.parse(fatsController.value.text.isEmpty ? "0" : fatsController.value.text);
-      productModel.value.name = productTitleController.value.text;
-      productModel.value.veg = isPureVeg.value;
-      productModel.value.nonveg = isNonVeg.value;
-      productModel.value.publish = isPublish.value;
-      productModel.value.vendorID = Constant.userModel!.vendorID;
-      productModel.value.categoryID = selectedProductCategory.value.id.toString();
-      productModel.value.itemAttribute =
-          ((itemAttributes.value!.attributes == null || itemAttributes.value!.attributes!.isEmpty) && (itemAttributes.value!.variants == null || itemAttributes.value!.variants!.isEmpty))
-              ? null
-              : itemAttributes.value;
-      productModel.value.addOnsTitle = listAddTitle;
-      productModel.value.addOnsPrice = listAddPrice;
-      productModel.value.takeawayOption = takeAway.value;
-      productModel.value.productSpecification = specification;
-      productModel.value.taxSetting = List.from(selectedTaxes);
-      if (productModel.value.id == null) {
-        productModel.value.createdAt = Timestamp.now();
-        productModel.value.id = Constant.getUuid();
-      } else {
-        productModel.value.createdAt = productModel.value.createdAt;
-        productModel.value.id = productModel.value.id;
+        productModel.value.photo = images.isNotEmpty ? images.first.toString() : "";
+        productModel.value.photos = List.from(images);
+        productModel.value.price = regularPriceController.value.text.trim();
+        productModel.value.disPrice = discountedPriceController.value.text.trim().isEmpty ? "0" : discountedPriceController.value.text.trim();
+        productModel.value.quantity = int.tryParse(productQuantityController.value.text.trim()) ?? -1;
+        productModel.value.description = productDescriptionController.value.text;
+        productModel.value.calories = int.tryParse(caloriesController.value.text.trim()) ?? 0;
+        productModel.value.grams = int.tryParse(gramsController.value.text.trim()) ?? 0;
+        productModel.value.proteins = int.tryParse(proteinController.value.text.trim()) ?? 0;
+        productModel.value.fats = int.tryParse(fatsController.value.text.trim()) ?? 0;
+        productModel.value.name = productTitleController.value.text;
+        productModel.value.veg = isPureVeg.value;
+        productModel.value.nonveg = isNonVeg.value;
+        productModel.value.publish = isPublish.value;
+        productModel.value.vendorID = Constant.userModel!.vendorID;
+        productModel.value.categoryID = selectedProductCategory.value.id.toString();
+        productModel.value.itemAttribute =
+            ((itemAttributes.value?.attributes == null || itemAttributes.value!.attributes!.isEmpty) &&
+                    (itemAttributes.value?.variants == null || itemAttributes.value!.variants!.isEmpty))
+                ? null
+                : itemAttributes.value;
+        productModel.value.addOnsTitle = listAddTitle;
+        productModel.value.addOnsPrice = listAddPrice;
+        productModel.value.takeawayOption = takeAway.value;
+        productModel.value.productSpecification = specification;
+        productModel.value.taxSetting = List.from(selectedTaxes);
+        if (productModel.value.id == null || productModel.value.id!.isEmpty) {
+          productModel.value.createdAt = Timestamp.now();
+          productModel.value.id = null;
+        }
+        saved = await FireStoreUtils.updateProduct(productModel.value);
+        if (!saved) {
+          ShowToastDialog.showToast("Failed to save product. Please try again.");
+        }
+      } catch (e) {
+        ShowToastDialog.showToast("Failed to save product: $e");
+      } finally {
+        ShowToastDialog.closeLoader();
       }
-      await FireStoreUtils.updateProduct(productModel.value);
-      ShowToastDialog.closeLoader();
-      Get.back(result: true);
+      if (saved) {
+        Get.back(result: true);
+      }
     }
   }
 
@@ -322,7 +335,6 @@ class AddProductController extends GetxController {
     try {
       XFile? image = await _imagePicker.pickImage(source: source);
       if (image == null) return;
-      images.clear();
       images.add(image);
       Get.back();
     } catch (e) {
@@ -352,6 +364,9 @@ class AddProductController extends GetxController {
   }
 
   List<dynamic> getCombination(List<List<dynamic>> listArray) {
+    if (listArray.isEmpty) {
+      return [];
+    }
     if (listArray.length == 1) {
       return listArray[0];
     } else {
@@ -371,8 +386,8 @@ class AddProductController extends GetxController {
     Map<String, dynamic> bodyParams = {
       'name': productTitleController.value.text,
     };
-    log("✅ API :: HEADER :: ${jsonEncode(API.headers)}");
-    log("✅ API :: BODY :: ${jsonEncode(bodyParams)}");
+    log("âœ… API :: HEADER :: ${jsonEncode(API.headers)}");
+    log("âœ… API :: BODY :: ${jsonEncode(bodyParams)}");
     await API.handleApiRequest(request: () => http.post(Uri.parse(API.generateTitleAndDescription), headers: API.headers, body: jsonEncode(bodyParams)), showLoader: false).then(
       (value) {
         isTitleGenerated.value = false;
@@ -412,10 +427,12 @@ class AddProductController extends GetxController {
             AIVariationDataModel aiVariationDataModel = AIVariationDataModel.fromJson(value);
             itemAttributes.value = aiVariationDataModel.data!.itemAttribute ?? ItemAttribute();
 
-            if (aiVariationDataModel.data!.itemAttribute != null) {
+            if (aiVariationDataModel.data!.itemAttribute?.attributes != null) {
               for (var element in aiVariationDataModel.data!.itemAttribute!.attributes!) {
-                AttributesModel attributesModel = attributesList.firstWhere((product) => product.id == element.attributeId);
-                selectedAttributesList.add(attributesModel);
+                final attributesModel = attributesList.where((product) => product.id == element.attributeId).firstOrNull;
+                if (attributesModel != null) {
+                  selectedAttributesList.add(attributesModel);
+                }
 
                 update();
               }
@@ -562,10 +579,12 @@ class AddProductController extends GetxController {
       AIVariationData aiVariationDataModel = AIVariationData.fromJson(response['data']['variation']);
       itemAttributes.value = aiVariationDataModel.itemAttribute ?? ItemAttribute();
 
-      if (aiVariationDataModel.itemAttribute != null) {
+      if (aiVariationDataModel.itemAttribute?.attributes != null) {
         for (var element in aiVariationDataModel.itemAttribute!.attributes!) {
-          AttributesModel attributesModel = attributesList.firstWhere((product) => product.id == element.attributeId);
-          selectedAttributesList.add(attributesModel);
+          final attributesModel = attributesList.where((product) => product.id == element.attributeId).firstOrNull;
+          if (attributesModel != null) {
+            selectedAttributesList.add(attributesModel);
+          }
 
           update();
         }

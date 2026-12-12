@@ -8,7 +8,6 @@ class VerificationController extends GetxController {
 
   @override
   void onInit() {
-    // TODO: implement onInit
     getDocument();
     super.onInit();
   }

@@ -1,4 +1,4 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:restaurant/services/auth_service_new.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -1182,7 +1182,7 @@ class ProfileScreen extends StatelessWidget {
                                               Constant.userModel!.fcmToken = "";
                                               await FireStoreUtils.updateUser(Constant.userModel!);
                                               Constant.userModel = null;
-                                              await FirebaseAuth.instance.signOut();
+                                              await AuthServiceNew().logout();
                                               if (Get.isRegistered<HomeController>()) {
                                                 Get.delete<HomeController>(force: true);
                                               }
@@ -1224,7 +1224,6 @@ class ProfileScreen extends StatelessWidget {
                                         negativeString: "Cancel",
                                         positiveClick: () async {
                                           ShowToastDialog.showLoader("Please wait");
-                                          controller.deleteUserFromServer();
                                           await FireStoreUtils.deleteUser().then((value) {
                                             ShowToastDialog.closeLoader();
                                             if (value == true) {

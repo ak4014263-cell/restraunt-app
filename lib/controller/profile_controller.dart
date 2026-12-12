@@ -5,7 +5,6 @@ import 'package:restaurant/models/tax_model.dart';
 import 'package:restaurant/models/user_model.dart';
 import 'package:restaurant/utils/fire_store_utils.dart';
 import 'package:restaurant/utils/preferences.dart';
-import 'package:http/http.dart' as http;
 
 class ProfileController extends GetxController {
   RxBool isLoading = true.obs;
@@ -14,7 +13,6 @@ class ProfileController extends GetxController {
 
   @override
   void onInit() {
-    // TODO: implement onInit
     getUserProfile();
     getThem();
     super.onInit();
@@ -59,25 +57,5 @@ class ProfileController extends GetxController {
       isDarkModeSwitch.value = false;
     }
     isLoading.value = false;
-  }
-
-  Future<bool> deleteUserFromServer() async {
-    var url = '${Constant.storeUrl}/api/delete-user';
-    try {
-      var response = await http.post(
-        Uri.parse(url),
-        body: {
-          'uuid': FireStoreUtils.getCurrentUid(),
-        },
-      );
-      log("deleteUserFromServer :: ${response.body}");
-      if (response.statusCode == 200) {
-        return true;
-      } else {
-        return false;
-      }
-    } catch (e) {
-      return false;
-    }
   }
 }

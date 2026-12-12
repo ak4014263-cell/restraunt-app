@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:developer';
+import 'dart:typed_data';
 import 'dart:io';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
 import 'package:restaurant/app/help_support_screen/help_support_screen.dart';
+import 'package:restaurant/controller/dash_board_controller.dart';
 import 'package:restaurant/controller/home_controller.dart';
 import 'package:restaurant/firebase_options.dart';
 import 'package:restaurant/service/audio_player_service.dart';
@@ -66,6 +68,9 @@ Future<void> firebaseMessageBackgroundHandle(RemoteMessage message) async {
           sound: const RawResourceAndroidNotificationSound('order_bell'),
           category: AndroidNotificationCategory.alarm,
           visibility: NotificationVisibility.public,
+          // FLAG_INSISTENT: keep ringing until the restaurant reacts (stops by itself after 2 minutes).
+          additionalFlags: Int32List.fromList(<int>[4]),
+          timeoutAfter: 120000,
         ),
         iOS: const DarwinNotificationDetails(
           presentAlert: true,
@@ -138,6 +143,18 @@ class NotificationService {
       );
       await _ensureOrderAlertChannel(flutterLocalNotificationsPlugin);
       setupInteractedMessage();
+      // The alert shown while the app was closed belongs to the background engine: if the app was opened by
+      // tapping it, show the new orders now.
+      final launch = await flutterLocalNotificationsPlugin.getNotificationAppLaunchDetails();
+      final payload = launch?.notificationResponse?.payload;
+      if (launch?.didNotificationLaunchApp == true && payload != null) {
+        try {
+          final data = jsonDecode(payload);
+          Future<void>.delayed(const Duration(seconds: 3), () {
+            handleMessageClick(type: (data['type'] ?? '').toString(), isBgApp: true);
+          });
+        } catch (_) {}
+      }
     }
   }
 
@@ -149,6 +166,15 @@ class NotificationService {
       if (isBgApp == false) {
         Get.offAll(HelpSupportScreen(isNavigateViaNotification: true));
       }
+      return;
+    }
+    // Any order notification: stop the bell, open Home on the New tab and reload orders.
+    await AudioPlayerService.playSound(false);
+    if (Get.isRegistered<DashBoardController>()) {
+      Get.find<DashBoardController>().selectedIndex.value = 0;
+    }
+    if (Get.isRegistered<HomeController>()) {
+      await Get.find<HomeController>().showNewOrders();
     }
   }
 

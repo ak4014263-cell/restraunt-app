@@ -8,7 +8,6 @@ class OfferController extends GetxController {
 
   @override
   void onInit() {
-    // TODO: implement onInit
     getOffers();
     super.onInit();
   }

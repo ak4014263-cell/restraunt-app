@@ -10,7 +10,6 @@ import 'package:restaurant/app/chat_screens/ChatVideoContainer.dart';
 import 'package:restaurant/app/chat_screens/full_screen_image_viewer.dart';
 import 'package:restaurant/app/chat_screens/full_screen_video_viewer.dart';
 import 'package:restaurant/app/dash_board_screens/dash_board_screen.dart';
-import 'package:restaurant/constant/collection_name.dart';
 import 'package:restaurant/constant/constant.dart';
 import 'package:restaurant/constant/show_toast_dialog.dart';
 import 'package:restaurant/controller/help_support_controller.dart';
@@ -18,14 +17,11 @@ import 'package:restaurant/models/conversation_model.dart';
 import 'package:restaurant/themes/app_them_data.dart';
 import 'package:restaurant/themes/responsive.dart';
 import 'package:restaurant/utils/dark_theme_provider.dart';
-import 'package:restaurant/utils/dynamic_traslator.dart';
 
 import 'package:restaurant/utils/fire_store_utils.dart';
 import 'package:restaurant/utils/network_image_widget.dart';
 import 'package:restaurant/utils/preferences.dart';
 import 'package:restaurant/utils/translation_notifier.dart';
-import 'package:restaurant/widget/firebase_pagination/src/firestore_pagination.dart';
-import 'package:restaurant/widget/firebase_pagination/src/models/view_type.dart';
 import 'package:restaurant/widget/translated_text.dart';
 
 class HelpSupportScreen extends StatelessWidget {
@@ -91,21 +87,21 @@ class HelpSupportScreen extends StatelessWidget {
                         onTap: () {
                           FocusScope.of(context).unfocus();
                         },
-                        child: FirestorePagination(
-                          controller: controller.scrollController.value,
-                          physics: const BouncingScrollPhysics(),
-                          query: FireStoreUtils.fireStore.collection(CollectionName.chat).doc(FireStoreUtils.getCurrentUid()).collection('thread').orderBy('createdAt', descending: true),
-                          isLive: true,
-                          shrinkWrap: true,
-                          reverse: true,
-                          onEmpty: Constant.showEmptyView(message: "No conversion found"),
-                          viewType: ViewType.list,
-                          // to fetch real-time data
-                          itemBuilder: (context, documentSnapshots, index) {
-                            ConversationModel conversationModel = ConversationModel.fromJson(documentSnapshots[index].data() as Map<String, dynamic>);
-                            return chatItemView(isMe: conversationModel.senderId == FireStoreUtils.getCurrentUid(), data: conversationModel, context: context, controller: controller);
-                          },
-                        ),
+                        child: controller.isLoading.value
+                            ? Constant.loader()
+                            : controller.messages.isEmpty
+                                ? Constant.showEmptyView(message: "No conversion found")
+                                : ListView.builder(
+                                    controller: controller.scrollController.value,
+                                    physics: const BouncingScrollPhysics(),
+                                    shrinkWrap: true,
+                                    reverse: true,
+                                    itemCount: controller.messages.length,
+                                    itemBuilder: (context, index) {
+                                      ConversationModel conversationModel = controller.messages[index];
+                                      return chatItemView(isMe: conversationModel.senderId == FireStoreUtils.getCurrentUid(), data: conversationModel, context: context, controller: controller);
+                                    },
+                                  ),
                       ),
                     ),
                     Padding(
@@ -189,7 +185,7 @@ class HelpSupportScreen extends StatelessWidget {
 
   Widget chatItemView({required bool isMe, required ConversationModel data, required BuildContext context, required HelpSupportController controller}) {
     final themeChange = Provider.of<DarkThemeProvider>(context);
-    log("data :: ${data.message} :: ${isMe}");
+    log("data :: ${data.message} :: $isMe");
     return Container(
       padding: EdgeInsets.only(left: 10, right: 10, top: 10, bottom: 10),
       child: isMe

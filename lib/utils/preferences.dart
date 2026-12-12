@@ -6,6 +6,12 @@ class Preferences {
   static const foodDeliveryType = "foodDeliveryType";
   static const themKey = "themKey";
 
+  // New backend auth tokens
+  static const accessToken = "accessToken";
+  static const refreshToken = "refreshToken";
+  static const userId = "userId";
+  static const vendorId = "vendorId";
+
   static const payFastSettings = "payFastSettings";
   static const mercadoPago = "MercadoPago";
   static const paypalSettings = "paypalSettings";

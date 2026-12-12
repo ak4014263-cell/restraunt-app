@@ -1,5 +1,5 @@
 import 'package:bottom_picker/resources/extensions.dart';
-import 'package:cloud_firestore/cloud_firestore.dart' hide Constant;
+import 'package:restaurant/utils/timestamp.dart';
 import 'package:dropdown_search/dropdown_search.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_multi_formatter/flutter_multi_formatter.dart';
@@ -11,7 +11,6 @@ import 'package:restaurant/app/add_restaurant_screen/add_restaurant_screen.dart'
 import 'package:restaurant/app/driver_screens/add_driver_screen.dart';
 import 'package:restaurant/app/product_rating_view_screen/product_rating_view_screen.dart';
 import 'package:restaurant/app/verification_screen/verification_screen.dart';
-import 'package:restaurant/constant/collection_name.dart';
 import 'package:restaurant/constant/constant.dart';
 import 'package:restaurant/constant/send_notification.dart';
 import 'package:restaurant/constant/show_toast_dialog.dart';
@@ -25,7 +24,6 @@ import 'package:restaurant/service/audio_player_service.dart';
 import 'package:restaurant/themes/app_them_data.dart';
 import 'package:restaurant/themes/text_field_widget.dart';
 import 'package:restaurant/utils/dark_theme_provider.dart';
-import 'package:restaurant/utils/dynamic_traslator.dart';
 
 import 'package:restaurant/utils/fire_store_utils.dart';
 import 'package:restaurant/utils/network_image_widget.dart';
@@ -51,6 +49,7 @@ class HomeScreen extends StatelessWidget {
                 return controller.isLoading.value
                     ? Constant.loader()
                     : DefaultTabController(
+                        key: ValueKey('tabs-${controller.tabEpoch.value}'),
                         length: 5,
                         initialIndex: controller.selectedTabIndex.value.clamp(0, 4),
                         child: Scaffold(
@@ -305,6 +304,7 @@ class HomeScreen extends StatelessWidget {
     double totalAmount = 0.0;
     double subTotal = 0.0;
     double adminCommission = 0.0;
+    // ignore: unused_local_variable
     double totalTaxAmount = 0.0;
     double orderTaxAmount = 0.0;
     double driverDeliveryTaxAmount = 0.0;
@@ -332,22 +332,23 @@ class HomeScreen extends StatelessWidget {
     totalTaxAmount = 0.0;
 
     /// ---------------- SUBTOTAL ----------------
-    for (var element in orderModel.products!) {
-      if (double.parse(element.discountPrice.toString()) <= 0) {
-        subTotal =
-            subTotal + double.parse(element.price.toString()) * double.parse(element.quantity.toString()) + (double.parse(element.extrasPrice.toString()) * double.parse(element.quantity.toString()));
+    for (var element in orderModel.products ?? []) {
+      final double disPrice = double.tryParse(element.discountPrice?.toString() ?? '') ?? 0.0;
+      final double price = double.tryParse(element.price?.toString() ?? '') ?? 0.0;
+      final double qty = double.tryParse(element.quantity?.toString() ?? '') ?? 0.0;
+      final double extras = double.tryParse(element.extrasPrice?.toString() ?? '') ?? 0.0;
+      if (disPrice <= 0) {
+        subTotal = subTotal + price * qty + (extras * qty);
       } else {
-        subTotal = subTotal +
-            double.parse(element.discountPrice.toString()) * double.parse(element.quantity.toString()) +
-            (double.parse(element.extrasPrice.toString()) * double.parse(element.quantity.toString()));
+        subTotal = subTotal + disPrice * qty + (extras * qty);
       }
     }
 
     /// ---------------- DISCOUNTS ----------------
-    couponAmount = double.parse(orderModel.discount.toString());
+    couponAmount = double.tryParse(orderModel.discount?.toString() ?? '') ?? 0.0;
 
     if (orderModel.specialDiscount != null && orderModel.specialDiscount!['special_discount'] != null) {
-      specialDiscountAmount = double.parse(orderModel.specialDiscount!['special_discount'].toString());
+      specialDiscountAmount = double.tryParse(orderModel.specialDiscount!['special_discount'].toString()) ?? 0.0;
     }
 
     final double totalDiscount = couponAmount + specialDiscountAmount;
@@ -360,17 +361,18 @@ class HomeScreen extends StatelessWidget {
 
     /// ---------------- PRODUCT TAX (AFTER DISCOUNT) ----------------
     if (orderModel.taxScope == "product") {
-      for (var element in orderModel.products!) {
-        final double price = (double.parse(element.discountPrice.toString()) > 0) ? double.parse(element.discountPrice.toString()) : double.parse(element.price.toString());
+      for (var element in orderModel.products ?? []) {
+        final double disPrice = double.tryParse(element.discountPrice?.toString() ?? '') ?? 0.0;
+        final double price = (disPrice > 0) ? disPrice : (double.tryParse(element.price?.toString() ?? '') ?? 0.0);
 
-        final double qty = double.parse(element.quantity.toString());
-        final double extras = double.parse(element.extrasPrice.toString());
+        final double qty = double.tryParse(element.quantity?.toString() ?? '') ?? 0.0;
+        final double extras = double.tryParse(element.extrasPrice?.toString() ?? '') ?? 0.0;
 
         final double itemAmount = (price * qty) + (extras * qty);
 
         final double discountedItemAmount = itemAmount - (itemAmount * discountRatio);
 
-        for (var taxElement in element.taxSetting!) {
+        for (var taxElement in element.taxSetting ?? []) {
           if (taxElement.type == "fix") {
             productTaxAmount += Constant.calculateTax(
                   amount: discountedItemAmount.toString(),
@@ -398,13 +400,13 @@ class HomeScreen extends StatelessWidget {
     }
 
     /// ---------------- OTHER CHARGES ----------------
-    deliveryCharges = double.parse(orderModel.deliveryCharge.toString());
+    deliveryCharges = double.tryParse(orderModel.deliveryCharge?.toString() ?? '') ?? 0.0;
 
-    deliveryTips = double.parse(orderModel.tipAmount.toString());
+    deliveryTips = double.tryParse(orderModel.tipAmount?.toString() ?? '') ?? 0.0;
 
-    packagingCharge = double.parse(orderModel.vendor!.packagingCharge.toString());
+    packagingCharge = double.tryParse(orderModel.vendor?.packagingCharge?.toString() ?? '') ?? 0.0;
 
-    platformFee = double.parse(orderModel.platformFee ?? '0.0');
+    platformFee = double.tryParse(orderModel.platformFee ?? '') ?? 0.0;
 
     /// ---------------- DELIVERY TAX ----------------
     if (orderModel.takeAway != true && orderModel.vendor?.isSelfDelivery != true) {
@@ -454,11 +456,17 @@ class HomeScreen extends StatelessWidget {
           (orderModel.isFreeDelivery == true ? 0 : (deliveryCharges + deliveryTips));
     }
 
-    if (orderModel.adminCommissionType == 'Percent') {
-      double basePrice = subTotal / (1 + (double.parse(orderModel.adminCommission!) / 100));
-      adminCommission = subTotal - basePrice;
+    if ((orderModel.adminCommissionType ?? 'Percent').toLowerCase() == 'percent') {
+      final double rate = double.tryParse(
+            Constant.vendorAdminCommission?.amount ??
+                Constant.adminCommission?.amount ??
+                orderModel.adminCommission ??
+                '15',
+          ) ??
+          15.0;
+      adminCommission = subTotal * ((rate > 0 ? rate : 15.0) / 100);
     } else {
-      adminCommission = double.parse(orderModel.adminCommission!);
+      adminCommission = double.tryParse(orderModel.adminCommission ?? '0') ?? 0.0;
     }
 
     return InkWell(
@@ -912,12 +920,22 @@ class HomeScreen extends StatelessWidget {
                             height: 5,
                             onPress: () async {
                               ShowToastDialog.showLoader('Please wait...');
+                              final statusBeforeReject = orderModel.status;
                               orderModel.status = Constant.orderRejected;
+                              // The server decides first; if it refuses (for example the customer
+                              // already cancelled) nothing else is touched.
+                              final rejected = await FireStoreUtils.updateOrder(orderModel);
+                              if (!rejected) {
+                                orderModel.status = statusBeforeReject;
+                                ShowToastDialog.closeLoader();
+                                ShowToastDialog.showToast(FireStoreUtils.lastOrderError ?? "Could not reject the order. Please try again.");
+                                await controller.refreshOrdersNow(playSoundIfNew: false);
+                                return;
+                              }
                               if (orderModel.cashback?.id != null && orderModel.cashback?.cashbackValue != null) {
                                 await FireStoreUtils.deleteCashbackRedeem(orderModel);
                               }
                               await FireStoreUtils.deleteDriverCashbackRedeem(orderModel);
-                              await FireStoreUtils.updateOrder(orderModel);
                               SendNotification.sendFcmMessage(Constant.restaurantRejected, orderModel.author!.fcmToken.toString(), {});
                               if (orderModel.paymentMethod!.toLowerCase() != 'cod') {
                                 final refundAmount = await FireStoreUtils.getCustomerDebitedAmountForOrder(
@@ -936,7 +954,7 @@ class HomeScreen extends StatelessWidget {
                                       paymentStatus: "success",
                                       note: "Order Refund success",
                                       transactionUser: "user");
-                                  await FireStoreUtils.fireStore.collection(CollectionName.wallet).doc(historyDataModel.id).set(historyDataModel.toJson());
+                                  await FireStoreUtils.setWalletTransaction(historyDataModel);
                                   await FireStoreUtils.updateUserWallet(amount: refundAmount.toString(), userId: orderModel.author!.id.toString());
                                 }
                               }
@@ -1054,6 +1072,7 @@ class HomeScreen extends StatelessWidget {
     double totalAmount = 0.0;
     double subTotal = 0.0;
     double adminCommission = 0.0;
+    // ignore: unused_local_variable
     double totalTaxAmount = 0.0;
     double orderTaxAmount = 0.0;
     double driverDeliveryTaxAmount = 0.0;
@@ -1081,22 +1100,23 @@ class HomeScreen extends StatelessWidget {
     totalTaxAmount = 0.0;
 
     /// ---------------- SUBTOTAL ----------------
-    for (var element in orderModel.products!) {
-      if (double.parse(element.discountPrice.toString()) <= 0) {
-        subTotal =
-            subTotal + double.parse(element.price.toString()) * double.parse(element.quantity.toString()) + (double.parse(element.extrasPrice.toString()) * double.parse(element.quantity.toString()));
+    for (var element in orderModel.products ?? []) {
+      final double disPrice = double.tryParse(element.discountPrice?.toString() ?? '') ?? 0.0;
+      final double price = double.tryParse(element.price?.toString() ?? '') ?? 0.0;
+      final double qty = double.tryParse(element.quantity?.toString() ?? '') ?? 0.0;
+      final double extras = double.tryParse(element.extrasPrice?.toString() ?? '') ?? 0.0;
+      if (disPrice <= 0) {
+        subTotal = subTotal + price * qty + (extras * qty);
       } else {
-        subTotal = subTotal +
-            double.parse(element.discountPrice.toString()) * double.parse(element.quantity.toString()) +
-            (double.parse(element.extrasPrice.toString()) * double.parse(element.quantity.toString()));
+        subTotal = subTotal + disPrice * qty + (extras * qty);
       }
     }
 
     /// ---------------- DISCOUNTS ----------------
-    couponAmount = double.parse(orderModel.discount.toString());
+    couponAmount = double.tryParse(orderModel.discount?.toString() ?? '') ?? 0.0;
 
     if (orderModel.specialDiscount != null && orderModel.specialDiscount!['special_discount'] != null) {
-      specialDiscountAmount = double.parse(orderModel.specialDiscount!['special_discount'].toString());
+      specialDiscountAmount = double.tryParse(orderModel.specialDiscount!['special_discount'].toString()) ?? 0.0;
     }
 
     final double totalDiscount = couponAmount + specialDiscountAmount;
@@ -1109,17 +1129,18 @@ class HomeScreen extends StatelessWidget {
 
     /// ---------------- PRODUCT TAX (AFTER DISCOUNT) ----------------
     if (orderModel.taxScope == "product") {
-      for (var element in orderModel.products!) {
-        final double price = (double.parse(element.discountPrice.toString()) > 0) ? double.parse(element.discountPrice.toString()) : double.parse(element.price.toString());
+      for (var element in orderModel.products ?? []) {
+        final double disPrice = double.tryParse(element.discountPrice?.toString() ?? '') ?? 0.0;
+        final double price = (disPrice > 0) ? disPrice : (double.tryParse(element.price?.toString() ?? '') ?? 0.0);
 
-        final double qty = double.parse(element.quantity.toString());
-        final double extras = double.parse(element.extrasPrice.toString());
+        final double qty = double.tryParse(element.quantity?.toString() ?? '') ?? 0.0;
+        final double extras = double.tryParse(element.extrasPrice?.toString() ?? '') ?? 0.0;
 
         final double itemAmount = (price * qty) + (extras * qty);
 
         final double discountedItemAmount = itemAmount - (itemAmount * discountRatio);
 
-        for (var taxElement in element.taxSetting!) {
+        for (var taxElement in element.taxSetting ?? []) {
           if (taxElement.type == "fix") {
             productTaxAmount += Constant.calculateTax(
                   amount: discountedItemAmount.toString(),
@@ -1147,13 +1168,13 @@ class HomeScreen extends StatelessWidget {
     }
 
     /// ---------------- OTHER CHARGES ----------------
-    deliveryCharges = double.parse(orderModel.deliveryCharge.toString());
+    deliveryCharges = double.tryParse(orderModel.deliveryCharge?.toString() ?? '') ?? 0.0;
 
-    deliveryTips = double.parse(orderModel.tipAmount.toString());
+    deliveryTips = double.tryParse(orderModel.tipAmount?.toString() ?? '') ?? 0.0;
 
-    packagingCharge = double.parse(orderModel.vendor!.packagingCharge.toString());
+    packagingCharge = double.tryParse(orderModel.vendor?.packagingCharge?.toString() ?? '') ?? 0.0;
 
-    platformFee = double.parse(orderModel.platformFee ?? '0.0');
+    platformFee = double.tryParse(orderModel.platformFee ?? '') ?? 0.0;
 
     /// ---------------- DELIVERY TAX ----------------
     if (orderModel.takeAway != true && orderModel.vendor?.isSelfDelivery != true) {
@@ -1203,11 +1224,17 @@ class HomeScreen extends StatelessWidget {
           (orderModel.isFreeDelivery == true ? 0 : (deliveryCharges + deliveryTips));
     }
 
-    if (orderModel.adminCommissionType == 'Percent') {
-      double basePrice = subTotal / (1 + (double.parse(orderModel.adminCommission!) / 100));
-      adminCommission = subTotal - basePrice;
+    if ((orderModel.adminCommissionType ?? 'Percent').toLowerCase() == 'percent') {
+      final double rate = double.tryParse(
+            Constant.vendorAdminCommission?.amount ??
+                Constant.adminCommission?.amount ??
+                orderModel.adminCommission ??
+                '15',
+          ) ??
+          15.0;
+      adminCommission = subTotal * ((rate > 0 ? rate : 15.0) / 100);
     } else {
-      adminCommission = double.parse(orderModel.adminCommission!);
+      adminCommission = double.tryParse(orderModel.adminCommission ?? '0') ?? 0.0;
     }
 
     return InkWell(
@@ -1727,17 +1754,29 @@ class HomeScreen extends StatelessWidget {
                                   return;
                                 }
                                 ShowToastDialog.showLoader('Please wait...');
+                                final statusBeforeCancel = orderModel.status;
                                 orderModel.status = Constant.orderCancelled;
+                                // Ask the server first. Only when it accepts the cancel do the follow-up
+                                // steps below make sense; if it refuses, nothing else must be touched.
+                                final cancelled = await FireStoreUtils.updateOrder(orderModel);
+                                if (!cancelled) {
+                                  orderModel.status = statusBeforeCancel;
+                                  ShowToastDialog.closeLoader();
+                                  ShowToastDialog.showToast(FireStoreUtils.lastOrderError ?? "Could not cancel the order. Please try again.");
+                                  await controller.refreshOrdersNow(playSoundIfNew: false);
+                                  return;
+                                }
                                 if (orderModel.cashback?.id != null && orderModel.cashback?.cashbackValue != null) {
                                   await FireStoreUtils.deleteCashbackRedeem(orderModel);
                                 }
                                 await FireStoreUtils.deleteDriverCashbackRedeem(orderModel);
                                 if (orderModel.driver?.id != null) {
                                   UserModel? driver = await FireStoreUtils.getUserById(orderModel.driver!.id!);
-                                  driver?.inProgressOrderID?.remove(orderModel.id);
-                                  await FireStoreUtils.updateDriverUser(driver!);
+                                  if (driver != null) {
+                                    driver.inProgressOrderID?.remove(orderModel.id);
+                                    await FireStoreUtils.updateDriverUser(driver);
+                                  }
                                 }
-                                await FireStoreUtils.updateOrder(orderModel);
 
                                 SendNotification.sendFcmMessage(Constant.restaurantCancelled, orderModel.author!.fcmToken.toString(), {});
 
@@ -1763,7 +1802,7 @@ class HomeScreen extends StatelessWidget {
                                         note: "Order Refund success",
                                         transactionUser: "user");
 
-                                    await FireStoreUtils.fireStore.collection(CollectionName.wallet).doc(historyDataModel.id).set(historyDataModel.toJson());
+                                    await FireStoreUtils.setWalletTransaction(historyDataModel);
                                     await FireStoreUtils.updateUserWallet(amount: refundAmount.toString(), userId: orderModel.author!.id.toString());
                                   }
                                 }
@@ -1806,16 +1845,22 @@ class HomeScreen extends StatelessWidget {
                                           }
                                         });
                                       }
-                                      await FireStoreUtils.updateOrder(orderModel);
+                                      final ok = await FireStoreUtils.updateOrder(orderModel);
                                       await FireStoreUtils.restaurantVendorWalletSet(orderModel);
-                                      SendNotification.sendFcmMessage(Constant.takeawayCompleted, orderModel.author!.fcmToken.toString(), {});
-
+                                      final token = orderModel.author?.fcmToken ?? '';
+                                      if (token.isNotEmpty) {
+                                        SendNotification.sendFcmMessage(Constant.takeawayCompleted, token, {});
+                                      }
+                                      if (ok) {
+                                        await controller.refreshOrdersNow(playSoundIfNew: false);
+                                      }
                                       ShowToastDialog.closeLoader();
                                     },
                                   )
                                 : RoundedButtonFill(
                                     title: Constant.statusDisplayLabel(
                                       status: orderModel.status.toString(),
+                                      stage: orderModel.stageLabel,
                                     ),
                                     color: AppThemeData.secondary300,
                                     textColor: AppThemeData.grey50,
@@ -1828,6 +1873,45 @@ class HomeScreen extends StatelessWidget {
                     },
                   ),
                 ),
+                if (orderModel.takeAway != true)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16, right: 16, bottom: 14),
+                    child: Obx(() {
+                      final oid = orderModel.id?.toString() ?? '';
+                      final isReady = controller.readyOrderIds.contains(oid);
+                      final isHandedOver = controller.handoverOrderIds.contains(oid);
+                      final isBusy = controller.busyOrderActionId.value == oid;
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: RoundedButtonFill(
+                              title: isReady ? "Ready ✓" : "Order Ready",
+                              color: isReady ? AppThemeData.grey400 : AppThemeData.primary300,
+                              textColor: AppThemeData.grey50,
+                              height: 4.5,
+                              onPress: (isReady || isBusy)
+                                  ? () {}
+                                  : () => controller.markOrderReady(oid),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: RoundedButtonFill(
+                              title: isHandedOver ? "Handed Over ✓" : "Order Handover",
+                              color: (!isReady || isHandedOver)
+                                  ? AppThemeData.grey400
+                                  : AppThemeData.secondary300,
+                              textColor: AppThemeData.grey50,
+                              height: 4.5,
+                              onPress: (!isReady || isHandedOver || isBusy)
+                                  ? () {}
+                                  : () => controller.markOrderHandover(oid),
+                            ),
+                          ),
+                        ],
+                      );
+                    }),
+                  ),
               ],
             ),
           ),
@@ -1843,34 +1927,42 @@ class HomeScreen extends StatelessWidget {
     double specialDiscount = 0.0;
     double adminCommission = 0.0;
 
-    for (var element in orderModel.products!) {
-      if (double.parse(element.discountPrice.toString()) <= 0) {
-        subTotal =
-            subTotal + double.parse(element.price.toString()) * double.parse(element.quantity.toString()) + (double.parse(element.extrasPrice.toString()) * double.parse(element.quantity.toString()));
+    for (var element in orderModel.products ?? []) {
+      final double disPrice = double.tryParse(element.discountPrice?.toString() ?? '') ?? 0.0;
+      final double price = double.tryParse(element.price?.toString() ?? '') ?? 0.0;
+      final double qty = double.tryParse(element.quantity?.toString() ?? '') ?? 0.0;
+      final double extras = double.tryParse(element.extrasPrice?.toString() ?? '') ?? 0.0;
+      if (disPrice <= 0) {
+        subTotal = subTotal + price * qty + (extras * qty);
       } else {
-        subTotal = subTotal +
-            double.parse(element.discountPrice.toString()) * double.parse(element.quantity.toString()) +
-            (double.parse(element.extrasPrice.toString()) * double.parse(element.quantity.toString()));
+        subTotal = subTotal + disPrice * qty + (extras * qty);
       }
     }
 
     if (orderModel.specialDiscount != null && orderModel.specialDiscount!['special_discount'] != null) {
-      specialDiscount = double.parse(orderModel.specialDiscount!['special_discount'].toString());
+      specialDiscount = double.tryParse(orderModel.specialDiscount!['special_discount'].toString()) ?? 0.0;
     }
 
+    final double orderDiscount = double.tryParse(orderModel.discount?.toString() ?? '') ?? 0.0;
     if (orderModel.taxSetting != null) {
       for (var element in orderModel.taxSetting!) {
-        taxAmount = taxAmount + Constant.calculateTax(amount: (subTotal - double.parse(orderModel.discount.toString()) - specialDiscount).toString(), taxModel: element);
+        taxAmount = taxAmount + Constant.calculateTax(amount: (subTotal - orderDiscount - specialDiscount).toString(), taxModel: element);
       }
     }
 
-    totalAmount = subTotal - double.parse(orderModel.discount.toString()) - specialDiscount;
+    totalAmount = subTotal - orderDiscount - specialDiscount;
 
-    if (orderModel.adminCommissionType == 'Percent') {
-      double basePrice = subTotal / (1 + (double.parse(orderModel.adminCommission!) / 100));
-      adminCommission = subTotal - basePrice;
+    if ((orderModel.adminCommissionType ?? 'Percent').toLowerCase() == 'percent') {
+      final double rate = double.tryParse(
+            Constant.vendorAdminCommission?.amount ??
+                Constant.adminCommission?.amount ??
+                orderModel.adminCommission ??
+                '15',
+          ) ??
+          15.0;
+      adminCommission = subTotal * ((rate > 0 ? rate : 15.0) / 100);
     } else {
-      adminCommission = double.parse(orderModel.adminCommission!);
+      adminCommission = double.tryParse(orderModel.adminCommission ?? '0') ?? 0.0;
     }
 
     return InkWell(
@@ -2291,6 +2383,7 @@ class HomeScreen extends StatelessWidget {
                   child: RoundedButtonFill(
                     title: Constant.statusDisplayLabel(
                       status: orderModel.status.toString(),
+                      stage: orderModel.stageLabel,
                     ),
                     color: orderModel.status == Constant.orderRejected
                         ? AppThemeData.danger300
@@ -2613,9 +2706,17 @@ class HomeScreen extends StatelessWidget {
                                 orderModel.estimatedTimeToPrepare = controller.estimatedTimeController.value.text;
                                 orderModel.status = Constant.orderAccepted;
                                 await AudioPlayerService.playSound(false);
-                                await FireStoreUtils.updateOrder(orderModel);
+                                final ok = await FireStoreUtils.updateOrder(orderModel);
                                 await FireStoreUtils.restaurantVendorWalletSet(orderModel);
-                                SendNotification.sendFcmMessage(Constant.restaurantAccepted, orderModel.author!.fcmToken.toString(), {});
+                                final token = orderModel.author?.fcmToken ?? '';
+                                if (token.isNotEmpty) {
+                                  SendNotification.sendFcmMessage(Constant.restaurantAccepted, token, {});
+                                }
+                                if (ok) {
+                                  await controller.refreshOrdersNow(playSoundIfNew: false);
+                                } else {
+                                  ShowToastDialog.showToast(FireStoreUtils.lastOrderError ?? "Could not accept the order. Please try again.");
+                                }
                                 ShowToastDialog.closeLoader();
                                 await AudioPlayerService.playSound(false);
                                 Get.back();

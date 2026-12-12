@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
+import 'package:restaurant/utils/invoice_download.dart';
 import 'package:provider/provider.dart';
 import 'package:restaurant/app/product_rating_view_screen/product_rating_view_screen.dart';
 import 'package:restaurant/constant/constant.dart';
@@ -63,7 +64,7 @@ class OrderDetailsScreen extends StatelessWidget {
                                 ),
                               ),
                               RoundedButtonFill(
-                                title: controller.orderModel.value.status.toString(),
+                                title: Constant.statusDisplayLabel(status: controller.orderModel.value.status.toString(), stage: controller.orderModel.value.stageLabel),
                                 color: Constant.statusColor(status: controller.orderModel.value.status.toString()),
                                 width: 32,
                                 height: 4.2,
@@ -653,6 +654,30 @@ class OrderDetailsScreen extends StatelessWidget {
                               height: 5,
                               onPress: () async {
                                 controller.printTicket(context);
+                              },
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: RoundedButtonFill(
+                              title: "Customer Bill Copy (PDF)",
+                              color: AppThemeData.primary300,
+                              textColor: AppThemeData.grey50,
+                              height: 5,
+                              onPress: () async {
+                                InvoiceDownload.share(controller.orderModel.value.id);
+                              },
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 20),
+                            child: RoundedButtonFill(
+                              title: "Commission Invoice from Tangzo (PDF)",
+                              color: AppThemeData.secondary300,
+                              textColor: AppThemeData.grey50,
+                              height: 5,
+                              onPress: () async {
+                                InvoiceDownload.share(controller.orderModel.value.id, kind: '/b2b');
                               },
                             ),
                           ),

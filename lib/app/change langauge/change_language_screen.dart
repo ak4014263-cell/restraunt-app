@@ -8,7 +8,6 @@ import 'package:restaurant/controller/change_language_controller.dart';
 import 'package:restaurant/service/localization_service.dart';
 import 'package:restaurant/themes/app_them_data.dart';
 import 'package:restaurant/utils/dark_theme_provider.dart';
-import 'package:restaurant/utils/dynamic_traslator.dart';
 
 import 'package:restaurant/utils/network_image_widget.dart';
 import 'package:restaurant/utils/preferences.dart';

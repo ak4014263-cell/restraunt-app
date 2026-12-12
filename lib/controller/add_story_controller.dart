@@ -1,8 +1,9 @@
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:restaurant/constant/collection_name.dart';
 import 'package:restaurant/constant/constant.dart';
 import 'package:restaurant/models/story_model.dart';
+import 'package:restaurant/services/api_config.dart';
+import 'package:restaurant/services/api_service.dart';
 import 'package:restaurant/utils/fire_store_utils.dart';
 
 class AddStoryController extends GetxController {
@@ -16,7 +17,6 @@ class AddStoryController extends GetxController {
 
   @override
   void onInit() {
-    // TODO: implement onInit
     getStory();
     super.onInit();
   }
@@ -35,9 +35,15 @@ class AddStoryController extends GetxController {
         }
       },
     );
-    await FireStoreUtils.fireStore.collection(CollectionName.settings).doc('story').get().then((value) {
-      videoDuration.value = double.parse(value.data()!['videoDuration'].toString());
-    });
+    try {
+      final res = await ApiService().get(ApiConfig.settings, needsAuth: false);
+      if (ApiService().isSuccess(res)) {
+        final data = ApiService().parseResponse(res);
+        if (data['story'] is Map && data['story']['videoDuration'] != null) {
+          videoDuration.value = double.parse(data['story']['videoDuration'].toString());
+        }
+      }
+    } catch (_) {}
     isLoading.value = false;
   }
 }

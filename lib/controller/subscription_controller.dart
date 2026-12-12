@@ -1,6 +1,5 @@
 // import 'package:foloosi_plugins/foloosi_plugins.dart';
 import 'package:get/get.dart';
-import 'package:restaurant/constant/collection_name.dart';
 import 'package:restaurant/controller/cashfree_service_controller.dart';
 import 'package:restaurant/controller/dash_board_controller.dart';
 import 'package:restaurant/controller/instamojo_service_controller.dart';
@@ -21,7 +20,9 @@ import 'package:restaurant/utils/fire_store_utils.dart';
 import 'package:restaurant/utils/vendor_navigation.dart';
 import 'dart:convert';
 import 'dart:io';
-import 'package:cloud_firestore/cloud_firestore.dart' hide Constant;
+import 'package:restaurant/services/api_config.dart';
+import 'package:restaurant/services/api_service.dart';
+import 'package:restaurant/utils/timestamp.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
@@ -72,10 +73,16 @@ class SubscriptionController extends GetxController {
   Future<void> getInitPlanSettings() async {
     userModel.value = await FireStoreUtils.getUserProfile(FireStoreUtils.getCurrentUid()) ?? UserModel();
 
-    await FireStoreUtils.fireStore.collection(CollectionName.settings).doc('restaurant').get().then((value) {
-      Constant.autoApproveRestaurant = value.data()!['auto_approve_restaurant'];
-      Constant.isSubscriptionModelApplied = value.data()!['subscription_model'];
-    });
+    try {
+      final res = await ApiService().get(ApiConfig.settings, needsAuth: false);
+      if (ApiService().isSuccess(res)) {
+        final data = ApiService().parseResponse(res);
+        if (data['restaurant'] is Map) {
+          Constant.autoApproveRestaurant = data['restaurant']['auto_approve_restaurant'];
+          Constant.isSubscriptionModelApplied = data['restaurant']['subscription_model'];
+        }
+      }
+    } catch (_) {}
 
     await getSubscriptionPlanList();
     getPaymentSettings();
@@ -137,31 +144,57 @@ class SubscriptionController extends GetxController {
 
   final Razorpay razorPay = Razorpay();
 
+  Map<String, dynamic>? _decodePrefJson(String key) {
+    final raw = Preferences.getString(key);
+    if (raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> getPaymentSettings() async {
     await FireStoreUtils.getPaymentSettingsData().then(
       (value) {
-        stripeModel.value = StripeModel.fromJson(jsonDecode(Preferences.getString(Preferences.stripeSettings)));
-        payPalModel.value = PayPalModel.fromJson(jsonDecode(Preferences.getString(Preferences.paypalSettings)));
-        payStackModel.value = PayStackModel.fromJson(jsonDecode(Preferences.getString(Preferences.payStack)));
-        mercadoPagoModel.value = MercadoPagoModel.fromJson(jsonDecode(Preferences.getString(Preferences.mercadoPago)));
-        flutterWaveModel.value = FlutterWaveModel.fromJson(jsonDecode(Preferences.getString(Preferences.flutterWave)));
-        paytmModel.value = PaytmModel.fromJson(jsonDecode(Preferences.getString(Preferences.paytmSettings)));
-        payFastModel.value = PayFastModel.fromJson(jsonDecode(Preferences.getString(Preferences.payFastSettings)));
-        razorPayModel.value = RazorPayModel.fromJson(jsonDecode(Preferences.getString(Preferences.razorpaySettings)));
-        midTransModel.value = MidTrans.fromJson(jsonDecode(Preferences.getString(Preferences.midTransSettings)));
-        orangeMoneyModel.value = OrangeMoney.fromJson(jsonDecode(Preferences.getString(Preferences.orangeMoneySettings)));
-        xenditModel.value = Xendit.fromJson(jsonDecode(Preferences.getString(Preferences.xenditSettings)));
-        mtnMomoModel.value = MtnMomo.fromJson(jsonDecode(Preferences.getString(Preferences.mtnMomoSettings)));
-        phonePeModel.value = PhonePe.fromJson(jsonDecode(Preferences.getString(Preferences.phonePaySettings)));
-        instamojoModel.value = Instamojo.fromJson(jsonDecode(Preferences.getString(Preferences.instamojoSettings)));
-        foloosiModel.value = Foloosi.fromJson(jsonDecode(Preferences.getString(Preferences.foloosiSettings)));
-        payMongoModel.value = PayMongo.fromJson(jsonDecode(Preferences.getString(Preferences.payMongoSettings)));
-        final cashFreePref = Preferences.getString(Preferences.cashFreeSettings);
-        if (cashFreePref.isNotEmpty) {
-          cashfreeModel.value = Cashfree.fromJson(jsonDecode(cashFreePref));
-        }
+        final stripeJson = _decodePrefJson(Preferences.stripeSettings);
+        if (stripeJson != null) stripeModel.value = StripeModel.fromJson(stripeJson);
+        final paypalJson = _decodePrefJson(Preferences.paypalSettings);
+        if (paypalJson != null) payPalModel.value = PayPalModel.fromJson(paypalJson);
+        final payStackJson = _decodePrefJson(Preferences.payStack);
+        if (payStackJson != null) payStackModel.value = PayStackModel.fromJson(payStackJson);
+        final mercadoPagoJson = _decodePrefJson(Preferences.mercadoPago);
+        if (mercadoPagoJson != null) mercadoPagoModel.value = MercadoPagoModel.fromJson(mercadoPagoJson);
+        final flutterWaveJson = _decodePrefJson(Preferences.flutterWave);
+        if (flutterWaveJson != null) flutterWaveModel.value = FlutterWaveModel.fromJson(flutterWaveJson);
+        final paytmJson = _decodePrefJson(Preferences.paytmSettings);
+        if (paytmJson != null) paytmModel.value = PaytmModel.fromJson(paytmJson);
+        final payFastJson = _decodePrefJson(Preferences.payFastSettings);
+        if (payFastJson != null) payFastModel.value = PayFastModel.fromJson(payFastJson);
+        final razorPayJson = _decodePrefJson(Preferences.razorpaySettings);
+        if (razorPayJson != null) razorPayModel.value = RazorPayModel.fromJson(razorPayJson);
+        final midTransJson = _decodePrefJson(Preferences.midTransSettings);
+        if (midTransJson != null) midTransModel.value = MidTrans.fromJson(midTransJson);
+        final orangeMoneyJson = _decodePrefJson(Preferences.orangeMoneySettings);
+        if (orangeMoneyJson != null) orangeMoneyModel.value = OrangeMoney.fromJson(orangeMoneyJson);
+        final xenditJson = _decodePrefJson(Preferences.xenditSettings);
+        if (xenditJson != null) xenditModel.value = Xendit.fromJson(xenditJson);
+        final mtnMomoJson = _decodePrefJson(Preferences.mtnMomoSettings);
+        if (mtnMomoJson != null) mtnMomoModel.value = MtnMomo.fromJson(mtnMomoJson);
+        final phonePeJson = _decodePrefJson(Preferences.phonePaySettings);
+        if (phonePeJson != null) phonePeModel.value = PhonePe.fromJson(phonePeJson);
+        final instamojoJson = _decodePrefJson(Preferences.instamojoSettings);
+        if (instamojoJson != null) instamojoModel.value = Instamojo.fromJson(instamojoJson);
+        final foloosiJson = _decodePrefJson(Preferences.foloosiSettings);
+        if (foloosiJson != null) foloosiModel.value = Foloosi.fromJson(foloosiJson);
+        final payMongoJson = _decodePrefJson(Preferences.payMongoSettings);
+        if (payMongoJson != null) payMongoModel.value = PayMongo.fromJson(payMongoJson);
+        final cashFreeJson = _decodePrefJson(Preferences.cashFreeSettings);
+        if (cashFreeJson != null) cashfreeModel.value = Cashfree.fromJson(cashFreeJson);
+        final walletJson = _decodePrefJson(Preferences.walletSettings);
+        if (walletJson != null) walletSettingModel.value = WalletSettingModel.fromJson(walletJson);
 
-        walletSettingModel.value = WalletSettingModel.fromJson(jsonDecode(Preferences.getString(Preferences.walletSettings)));
         isLoadingPayment.value = false;
         // if (stripeModel.value.isEnabled == true) {
         //   Stripe.publishableKey = stripeModel.value.clientpublishableKey.toString();
@@ -175,7 +208,9 @@ class SubscriptionController extends GetxController {
         // razorPay.on(Razorpay.EVENT_PAYMENT_ERROR, handlePaymentError);
       },
     );
-    if (cashfreeModel.value.enable == true) {
+    if (totalAmount.value <= 0) {
+      selectedPaymentMethod.value = 'free';
+    } else if (cashfreeModel.value.enable == true) {
       selectedPaymentMethod.value = PaymentGateway.cashfree.name;
     } else if (walletSettingModel.value.isEnabled == true) {
       selectedPaymentMethod.value = PaymentGateway.wallet.name;
@@ -632,10 +667,14 @@ class SubscriptionController extends GetxController {
   Future<void> setOrder() async {
     final isFreePlan = selectedSubscriptionPlan.value.type == 'free' ||
         selectedSubscriptionPlan.value.id == Constant.commissionSubscriptionID ||
-        selectedPaymentMethod.value == 'free';
+        selectedPaymentMethod.value == 'free' ||
+        totalAmount.value <= 0;
     if (!isFreePlan) {
       ShowToastDialog.showToast('Only the free plan is available.');
       return;
+    }
+    if (totalAmount.value <= 0) {
+      selectedPaymentMethod.value = 'free';
     }
     ShowToastDialog.showLoader("Please wait");
     userModel.value.subscriptionPlanId = selectedSubscriptionPlan.value.id;
@@ -681,10 +720,10 @@ class SubscriptionController extends GetxController {
 
     await FireStoreUtils.setSubscriptionTransaction(subscriptionHistoryData);
 
-    if (selectedPaymentMethod.value == PaymentGateway.wallet.name) {
+    if (totalAmount.value > 0 && selectedPaymentMethod.value == PaymentGateway.wallet.name) {
       WalletTransactionModel transactionModel = WalletTransactionModel(
           id: Constant.getUuid(),
-          amount: double.parse(totalAmount.value.toString()),
+          amount: totalAmount.value,
           date: Timestamp.now(),
           paymentMethod: PaymentGateway.wallet.name,
           transactionUser: "user",
@@ -695,7 +734,7 @@ class SubscriptionController extends GetxController {
           paymentStatus: "success");
 
       await FireStoreUtils.setWalletTransaction(transactionModel);
-      userModel.value.walletAmount = userModel.value.walletAmount! - totalAmount.value;
+      userModel.value.walletAmount = (userModel.value.walletAmount ?? 0.0) - totalAmount.value;
     }
 
     await FireStoreUtils.updateUser(userModel.value).then(

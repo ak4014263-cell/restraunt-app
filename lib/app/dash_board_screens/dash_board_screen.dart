@@ -6,7 +6,6 @@ import 'package:restaurant/constant/show_toast_dialog.dart';
 import 'package:restaurant/controller/dash_board_controller.dart';
 import 'package:restaurant/themes/app_them_data.dart';
 import 'package:restaurant/utils/dark_theme_provider.dart';
-import 'package:restaurant/utils/dynamic_traslator.dart';
 import 'package:restaurant/utils/translation_notifier.dart';
 
 class DashBoardScreen extends StatelessWidget {

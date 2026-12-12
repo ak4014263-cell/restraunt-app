@@ -8,7 +8,6 @@ import 'package:provider/provider.dart';
 import 'package:restaurant/themes/app_them_data.dart';
 import 'package:restaurant/themes/round_button_fill.dart';
 import 'package:restaurant/utils/dark_theme_provider.dart';
-import 'package:restaurant/utils/dynamic_traslator.dart';
 import 'package:restaurant/utils/translation_notifier.dart';
 
 import 'package:restaurant/widget/osm_map/map_controller.dart';

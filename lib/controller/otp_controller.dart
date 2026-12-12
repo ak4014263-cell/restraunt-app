@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 import 'package:restaurant/constant/show_toast_dialog.dart';
+import 'package:restaurant/models/user_model.dart';
 import 'package:restaurant/service/otp_api.dart';
 
 class OtpController extends GetxController {
@@ -11,6 +12,9 @@ class OtpController extends GetxController {
   RxString phoneNumber = "".obs;
   RxString fullPhoneNumber = "".obs;
   RxBool isLoading = true.obs;
+  Rxn<UserModel> verifiedUser = Rxn<UserModel>();
+  RxBool isNewUser = false.obs;
+  RxnString lastVerifyError = RxnString();
 
   @override
   void onInit() {
@@ -31,10 +35,15 @@ class OtpController extends GetxController {
   }
 
   Future<bool> verifyOtp(String entered) async {
-    return OtpApi.verifyOtp(
+    final result = await OtpApi.verifyOtp(
       phoneNumber: fullPhoneNumber.value,
       otp: entered.trim(),
+      countryCode: countryCode.value,
     );
+    verifiedUser.value = result.user;
+    isNewUser.value = result.isNewUser;
+    lastVerifyError.value = result.message;
+    return result.ok;
   }
 
   Future<void> sendOTP() async {

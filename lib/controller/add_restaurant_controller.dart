@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:cloud_firestore/cloud_firestore.dart' hide Constant;
+import 'package:restaurant/utils/timestamp.dart';
 import 'package:dropdown_search/dropdown_search.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -48,7 +48,6 @@ class AddRestaurantController extends GetxController {
 
   @override
   void onInit() {
-    // TODO: implement onInit
     getRestaurant();
     super.onInit();
   }
@@ -83,17 +82,19 @@ class AddRestaurantController extends GetxController {
             if (value != null) {
               vendorModel.value = value;
 
-              restaurantNameController.value.text = vendorModel.value.title.toString();
-              restaurantDescriptionController.value.text = vendorModel.value.description.toString();
-              mobileNumberController.value.text = vendorModel.value.phonenumber.toString();
-              addressController.value.text = vendorModel.value.location.toString();
+              restaurantNameController.value.text = vendorModel.value.title ?? '';
+              restaurantDescriptionController.value.text = vendorModel.value.description ?? '';
+              mobileNumberController.value.text = vendorModel.value.phonenumber ?? '';
+              addressController.value.text = vendorModel.value.location ?? '';
               packagingChargeAmountController.value.text = vendorModel.value.packagingCharge != null ? vendorModel.value.packagingCharge.toString() : '0';
               isSelfDelivery.value = vendorModel.value.isSelfDelivery ?? false;
               if (addressController.value.text.isNotEmpty) {
                 isAddressEnable.value = true;
               }
-              selectedLocation = LatLng(vendorModel.value.latitude!, vendorModel.value.longitude!);
-              for (var element in vendorModel.value.photos!) {
+              if (vendorModel.value.latitude != null && vendorModel.value.longitude != null) {
+                selectedLocation = LatLng(vendorModel.value.latitude!, vendorModel.value.longitude!);
+              }
+              for (var element in (vendorModel.value.photos ?? [])) {
                 images.add(element);
               }
 
@@ -103,12 +104,12 @@ class AddRestaurantController extends GetxController {
                 }
               }
 
-              if (vendorModel.value.categoryID!.isNotEmpty) {
+              if ((vendorModel.value.categoryID ?? []).isNotEmpty) {
                 selectedCategories.value = vendorCategoryList.where((category) => vendorModel.value.categoryID!.contains(category.id)).toList();
               }
 
-              vendorModel.value.filters!.toJson().forEach((key, value) {
-                if (value.contains("Yes")) {
+              vendorModel.value.filters?.toJson().forEach((key, value) {
+                if (value != null && value.toString().contains("Yes")) {
                   selectedService.add(key);
                 }
               });
@@ -150,7 +151,9 @@ class AddRestaurantController extends GetxController {
       ShowToastDialog.showToast("Please enter phone number");
     } else if (addressController.value.text.isEmpty) {
       ShowToastDialog.showToast("Please enter address");
-    } else if (selectedZone.value.id == null) {
+    } else if (selectedLocation == null) {
+      ShowToastDialog.showToast("Please select address from map");
+    } else if (selectedZone.value.id == null || selectedZone.value.area == null || selectedZone.value.area!.isEmpty) {
       ShowToastDialog.showToast("Please select zone");
     } else if (selectedCategories.isEmpty) {
       ShowToastDialog.showToast("Please select category");
@@ -161,9 +164,9 @@ class AddRestaurantController extends GetxController {
           filter();
           DeliveryCharge deliveryChargeModel = DeliveryCharge(
               vendorCanModify: true,
-              deliveryChargesPerKm: num.parse(chargePerKmController.value.text),
-              minimumDeliveryCharges: num.parse(minDeliveryChargesController.value.text),
-              minimumDeliveryChargesWithinKm: num.parse(minDeliveryChargesWithinKMController.value.text));
+              deliveryChargesPerKm: num.tryParse(chargePerKmController.value.text) ?? 0,
+              minimumDeliveryCharges: num.tryParse(minDeliveryChargesController.value.text) ?? 0,
+              minimumDeliveryChargesWithinKm: num.tryParse(minDeliveryChargesWithinKMController.value.text) ?? 0);
 
           if (vendorModel.value.id == null) {
             vendorModel.value = VendorModel();
@@ -218,10 +221,14 @@ class AddRestaurantController extends GetxController {
           }
 
           if (Constant.userModel?.vendorID?.isNotEmpty == true) {
-            await FireStoreUtils.updateVendor(vendorModel.value);
+            final updated = await FireStoreUtils.updateVendor(vendorModel.value);
             ShowToastDialog.closeLoader();
-            ShowToastDialog.showToast("Restaurant details save successfully");
-            Get.back(result: {'lat': vendorModel.value.latitude, 'lng': vendorModel.value.longitude});
+            if (updated != null) {
+              ShowToastDialog.showToast("Restaurant details save successfully");
+              Get.back(result: {'lat': vendorModel.value.latitude, 'lng': vendorModel.value.longitude});
+            } else {
+              ShowToastDialog.showToast("Failed to save restaurant details. Please try again.");
+            }
           } else {
             vendorModel.value.adminCommission = Constant.adminCommission;
             vendorModel.value.workingHours = [
@@ -234,10 +241,14 @@ class AddRestaurantController extends GetxController {
               WorkingHours(day: 'Sunday', timeslot: [Timeslot(from: '00:00', to: '23:59')])
             ];
 
-            await FireStoreUtils.firebaseCreateNewVendor(vendorModel.value);
+            final created = await FireStoreUtils.firebaseCreateNewVendor(vendorModel.value);
             ShowToastDialog.closeLoader();
-            ShowToastDialog.showToast("Restaurant details save successfully");
-            Get.back(result: {'lat': vendorModel.value.latitude, 'lng': vendorModel.value.longitude});
+            if (created != null) {
+              ShowToastDialog.showToast("Restaurant details save successfully");
+              Get.back(result: {'lat': vendorModel.value.latitude, 'lng': vendorModel.value.longitude});
+            } else {
+              ShowToastDialog.showToast("Failed to create restaurant. Please try again.");
+            }
           }
         } catch (e) {
           ShowToastDialog.closeLoader();

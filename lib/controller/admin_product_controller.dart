@@ -22,7 +22,6 @@ class AdminProductController extends GetxController {
 
   @override
   void onInit() {
-    // TODO: implement onInit
     taxList.value = Constant.taxProductList ?? [];
     getAdminProducts();
     super.onInit();

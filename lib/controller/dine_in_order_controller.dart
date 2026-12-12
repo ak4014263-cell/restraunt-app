@@ -11,7 +11,6 @@ class DineInOrderController extends GetxController {
 
   @override
   void onInit() {
-    // TODO: implement onInit
     getUserProfile();
     super.onInit();
   }

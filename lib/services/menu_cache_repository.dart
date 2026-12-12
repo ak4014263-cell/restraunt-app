@@ -1,13 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:restaurant/constant/collection_name.dart';
 import 'package:restaurant/models/product_model.dart';
 import 'package:restaurant/service/menu_api.dart';
+import 'package:restaurant/services/api_config.dart';
+import 'package:restaurant/services/api_service.dart';
 import 'package:restaurant/services/firestore_cache_metrics.dart';
+import 'package:restaurant/utils/timestamp.dart';
 
 /// Owner menu cache: Memory → Disk → CF getVendorOwnerMenu → Firestore.
 class MenuCacheRepository {
@@ -116,17 +117,25 @@ class MenuCacheRepository {
   static Future<List<ProductModel>> _fetchFromFirestore(String vendorId) async {
     final list = <ProductModel>[];
     try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection(CollectionName.vendorProducts)
-          .where('vendorID', isEqualTo: vendorId)
-          .orderBy('createdAt', descending: false)
-          .get();
-      for (final doc in snapshot.docs) {
-        list.add(ProductModel.fromJson(doc.data()));
+      final api = ApiService();
+      final response = await api.get(
+        ApiConfig.productsMine,
+        queryParams: {'limit': '100'},
+      );
+      if (api.isSuccess(response)) {
+        final data = api.parseResponse(response);
+        final rawList = data['items'] ?? data['data'] ?? data['products'] ?? data;
+        if (rawList is List) {
+          for (final item in rawList) {
+            if (item is Map) {
+              list.add(ProductModel.fromJson(Map<String, dynamic>.from(item)));
+            }
+          }
+        }
       }
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('[MenuCacheRepository] firestore fallback failed: $e');
+        debugPrint('[MenuCacheRepository] backend fallback failed: $e');
       }
     }
     return list;

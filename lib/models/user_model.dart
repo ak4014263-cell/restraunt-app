@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart' hide Constant;
+import 'package:restaurant/utils/timestamp.dart';
 import 'package:restaurant/constant/constant.dart';
 import 'package:restaurant/models/subscription_plan_model.dart';
 
@@ -79,25 +79,39 @@ class UserModel {
     return "${firstName ?? ''} ${lastName ?? ''}";
   }
 
+  static num? _parseNum(dynamic value) {
+    if (value == null) return null;
+    if (value is num) return value;
+    if (value is String) return num.tryParse(value);
+    return null;
+  }
+
   UserModel.fromJson(Map<String, dynamic> json) {
-    id = json['id'];
-    zoneId = json['zoneId'] ?? '';
+    id = json['id']?.toString();
+    zoneId = json['zoneId']?.toString() ?? '';
     email = json['email'];
     firstName = json['firstName'];
     lastName = json['lastName'];
-    profilePictureURL = json['profilePictureURL'];
+    profilePictureURL = json['profilePictureURL'] ?? json['profilePictureUrl'];
     fcmToken = json['fcmToken'];
     countryCode = json['countryCode'];
-    countryISOCode = json['countryISOCode'];
+    countryISOCode = json['countryISOCode'] ?? json['countryIsoCode'];
     phoneNumber = json['phoneNumber'];
-    walletAmount = json['wallet_amount'] != null ? double.parse(json['wallet_amount'].toString()) : 0;
-    createdAt = json['createdAt'];
+    walletAmount =
+        _parseNum(json['wallet_amount'] ?? json['walletAmount']) ?? 0;
+    createdAt = Timestamp.parse(json['createdAt']);
     active = json['active'];
-    isActive = json['isActive'];
-    isDocumentVerify = json['isDocumentVerify'] ?? false;
+    isActive = json['isActive'] ?? json['isOnline'];
+    isDocumentVerify =
+        json['isDocumentVerify'] ?? json['isDocumentVerified'] ?? false;
     role = json['role'] ?? 'user';
-    location = json['location'] != null ? UserLocation.fromJson(json['location']) : null;
-    userBankDetails = json['userBankDetails'] != null ? UserBankDetails.fromJson(json['userBankDetails']) : null;
+    location = json['location'] is Map
+        ? UserLocation.fromJson(Map<String, dynamic>.from(json['location']))
+        : null;
+    final rawBank = json['userBankDetails'] ?? json['bankDetails'];
+    userBankDetails = rawBank is Map
+        ? UserBankDetails.fromJson(Map<String, dynamic>.from(rawBank))
+        : null;
     // Migrate legacy top-level GST/PAN (admin) into userBankDetails used by the restaurant app.
     final topGst = (json['gstNumber'] ?? '').toString().trim();
     final topPan = (json['panNumber'] ?? '').toString().trim();
@@ -112,28 +126,37 @@ class UserModel {
         if (topGst.isNotEmpty) userBankDetails!.isGstAvailable = true;
       }
     }
-    if (json['shippingAddress'] != null) {
+    final rawAddr = json['shippingAddress'] ?? json['addresses'];
+    if (rawAddr is List) {
       shippingAddress = <ShippingAddress>[];
-      json['shippingAddress'].forEach((v) {
-        shippingAddress!.add(ShippingAddress.fromJson(v));
-      });
+      for (final v in rawAddr) {
+        if (v is Map) {
+          shippingAddress!
+              .add(ShippingAddress.fromJson(Map<String, dynamic>.from(v)));
+        }
+      }
     }
     carName = json['carName'];
     carNumber = json['carNumber'];
-    carPictureURL = json['carPictureURL'];
+    carPictureURL = json['carPictureURL'] ?? json['carPictureUrl'];
     inProgressOrderID = json['inProgressOrderID'];
     orderRequestData = json['orderRequestData'];
-    vendorID = json['vendorID'] ?? '';
-    rotation = json['rotation'];
+    vendorID = (json['vendorID'] ?? json['vendorId'] ?? '').toString();
+    rotation = _parseNum(json['rotation']);
     appIdentifier = json['appIdentifier'];
     provider = json['provider'];
-    subscriptionPlanId = json['subscriptionPlanId'];
-    subscriptionExpiryDate = json['subscriptionExpiryDate'];
-    subscriptionPlan = json['subscription_plan'] != null ? SubscriptionPlanModel.fromJson(json['subscription_plan']) : null;
-    employeePermissionId = json['employeePermissionId'];
+    subscriptionPlanId = json['subscriptionPlanId']?.toString();
+    subscriptionExpiryDate = Timestamp.parse(
+        json['subscriptionExpiryDate'] ?? json['subscriptionExpiresAt']);
+    final rawPlan = json['subscription_plan'] ?? json['subscriptionPlan'];
+    subscriptionPlan = rawPlan is Map
+        ? SubscriptionPlanModel.fromJson(Map<String, dynamic>.from(rawPlan))
+        : null;
+    employeePermissionId =
+        (json['employeePermissionId'] ?? json['employeeRoleId'])?.toString();
     isAutoVerify = json['isAutoVerify'];
     isTermsAccepted = json['isTermsAccepted'] ?? false;
-    termsAcceptedAt = json['termsAcceptedAt'];
+    termsAcceptedAt = Timestamp.parse(json['termsAcceptedAt']);
   }
 
   Map<String, dynamic> toJson() {
@@ -163,7 +186,8 @@ class UserModel {
       data['panNumber'] = userBankDetails!.panNumber;
     }
     if (shippingAddress != null) {
-      data['shippingAddress'] = shippingAddress!.map((v) => v.toJson()).toList();
+      data['shippingAddress'] =
+          shippingAddress!.map((v) => v.toJson()).toList();
     }
     if (role == Constant.userRoleDriver) {
       data['vendorID'] = vendorID;
@@ -201,8 +225,12 @@ class UserLocation {
   UserLocation({this.latitude, this.longitude});
 
   UserLocation.fromJson(Map<String, dynamic> json) {
-    latitude = json['latitude'];
-    longitude = json['longitude'];
+    latitude = json['latitude'] is num
+        ? (json['latitude'] as num).toDouble()
+        : double.tryParse(json['latitude']?.toString() ?? '');
+    longitude = json['longitude'] is num
+        ? (json['longitude'] as num).toDouble()
+        : double.tryParse(json['longitude']?.toString() ?? '');
   }
 
   Map<String, dynamic> toJson() {
@@ -222,7 +250,14 @@ class ShippingAddress {
   UserLocation? location;
   bool? isDefault;
 
-  ShippingAddress({this.address, this.landmark, this.locality, this.location, this.isDefault, this.addressAs, this.id});
+  ShippingAddress(
+      {this.address,
+      this.landmark,
+      this.locality,
+      this.location,
+      this.isDefault,
+      this.addressAs,
+      this.id});
 
   ShippingAddress.fromJson(Map<String, dynamic> json) {
     id = json['id'];
@@ -231,7 +266,9 @@ class ShippingAddress {
     locality = json['locality'];
     isDefault = json['isDefault'];
     addressAs = json['addressAs'];
-    location = json['location'] == null ? null : UserLocation.fromJson(json['location']);
+    location = json['location'] == null
+        ? null
+        : UserLocation.fromJson(json['location']);
   }
 
   Map<String, dynamic> toJson() {

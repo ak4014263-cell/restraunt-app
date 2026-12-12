@@ -1,7 +1,7 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:restaurant/constant/show_toast_dialog.dart';
+import 'package:restaurant/services/api_service.dart';
 
 class ChangePasswordController extends GetxController {
   RxBool isLoading = false.obs;
@@ -15,17 +15,18 @@ class ChangePasswordController extends GetxController {
         return;
       }
       ShowToastDialog.showLoader("Please wait");
-      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      final api = ApiService();
+      final response = await api.post('/auth/forgot-password', {'email': email}, needsAuth: false);
       ShowToastDialog.closeLoader();
-      ShowToastDialog.showToast('${'Reset Password link sent your'.tr} $email ${'email'.tr}');
-      Get.back();
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'user-not-found') {
-        ShowToastDialog.showToast('No user found for that email.');
+      if (api.isSuccess(response)) {
+        ShowToastDialog.showToast('${'Reset Password link sent your'.tr} $email ${'email'.tr}');
+        Get.back();
       } else {
-        ShowToastDialog.showToast(e.message ?? 'An error occurred');
+        ShowToastDialog.showToast(api.getErrorMessage(response));
       }
+    } catch (e) {
       ShowToastDialog.closeLoader();
+      ShowToastDialog.showToast('An error occurred');
     }
   }
 }

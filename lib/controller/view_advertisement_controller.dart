@@ -8,7 +8,6 @@ class ViewAdvertisementController extends GetxController {
   @override
   void onInit() {
     getArgument();
-    // TODO: implement onInit
     super.onInit();
   }
 

@@ -8,10 +8,10 @@ class VendorCategoryModel {
   VendorCategoryModel({this.reviewAttributes, this.photo, this.description, this.id, this.title});
 
   VendorCategoryModel.fromJson(Map<String, dynamic> json) {
-    reviewAttributes = json['review_attributes'] ?? [];
+    reviewAttributes = json['review_attributes'] ?? json['reviewAttributeIds'] ?? [];
     photo = json['photo'] ?? "";
     description = json['description'] ?? '';
-    id = json['id'] ?? "";
+    id = json['id']?.toString() ?? "";
     title = json['title'] ?? "";
   }
 

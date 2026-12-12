@@ -4,7 +4,6 @@ import 'package:restaurant/utils/dark_theme_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:restaurant/utils/dynamic_traslator.dart';
 
 import 'package:restaurant/utils/translation_notifier.dart';
 import 'package:restaurant/widget/translated_text.dart';

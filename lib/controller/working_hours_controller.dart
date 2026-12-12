@@ -12,7 +12,6 @@ class WorkingHoursController extends GetxController {
 
   @override
   void onInit() {
-    // TODO: implement onInit
     getVendor();
     super.onInit();
   }

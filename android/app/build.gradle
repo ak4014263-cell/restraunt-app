@@ -57,7 +57,7 @@ android {
         applicationId = "com.tangzo.restaurant"
         minSdk = 24
         targetSdk = 36
-        versionCode = 27
+        versionCode = flutterVersionCode.toInteger()
         versionName = flutterVersionName
         testInstrumentationRunner "android.support.test.runner.AndroidJUnitRunner"
         multiDexEnabled true
@@ -97,9 +97,8 @@ android {
             shrinkResources false
 
             // IMPORTANT:
-            // Restaurant release APK/AAB uses the production
-            // Restaurant keystore instead of debug.keystore.
-            signingConfig signingConfigs.release
+            def releaseStoreFile = keystoreProperties['storeFile'] ? file(keystoreProperties['storeFile']) : null
+            signingConfig (releaseStoreFile != null && releaseStoreFile.exists() ? signingConfigs.release : signingConfigs.debug)
         }
     }
 

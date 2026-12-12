@@ -69,9 +69,13 @@ class DashBoardController extends GetxController {
       if (venderModel.value?.id?.isNotEmpty == true) {
         Constant.vendorAdminCommission = venderModel.value?.adminCommission;
       }
-      await FireStoreUtils.getTaxList(double.parse(venderModel.value!.latitude.toString()), double.parse(venderModel.value!.longitude.toString())).then((value) {
-        Constant.taxProductList = value!.where((TaxModel taxModel) => taxModel.scope == "product").toList();
-      });
+      final lat = double.tryParse(venderModel.value?.latitude?.toString() ?? '');
+      final lng = double.tryParse(venderModel.value?.longitude?.toString() ?? '');
+      if (lat != null && lng != null) {
+        final value = await FireStoreUtils.getTaxList(lat, lng);
+        Constant.taxProductList =
+            (value ?? []).where((TaxModel taxModel) => taxModel.scope == "product").toList();
+      }
     }
   }
 

@@ -11,7 +11,6 @@ class ProductRatingViewController extends GetxController {
 
   @override
   void onInit() {
-    // TODO: implement onInit
     getArgument();
     super.onInit();
   }

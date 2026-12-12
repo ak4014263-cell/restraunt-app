@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:restaurant/utils/timestamp.dart';
 import 'package:restaurant/models/tax_model.dart';
 
 class ProductModel {
@@ -60,70 +60,104 @@ class ProductModel {
       this.taxSetting});
 
   ProductModel.fromJson(Map<String, dynamic> json) {
-    fats = json['fats'];
-    vendorID = json['vendorID'];
+    fats = json['fats'] is int ? json['fats'] : int.tryParse(json['fats']?.toString() ?? '');
+    vendorID = (json['vendorID'] ?? json['vendorId'])?.toString();
     veg = json['veg'];
     publish = json['publish'];
-    addOnsTitle = json['addOnsTitle'];
-    calories = json['calories'];
-    proteins = json['proteins'];
-    addOnsPrice = json['addOnsPrice'];
-    reviewsSum = json['reviewsSum'] ?? 0.0;
+    if (json['addOnsTitle'] is List) {
+      addOnsTitle = json['addOnsTitle'];
+      addOnsPrice = json['addOnsPrice'];
+    } else if (json['addOns'] is List) {
+      addOnsTitle = (json['addOns'] as List).map((e) => e is Map ? (e['title'] ?? '').toString() : '').toList();
+      addOnsPrice = (json['addOns'] as List).map((e) => e is Map ? (e['price'] ?? '0').toString() : '0').toList();
+    } else {
+      addOnsTitle = json['addOnsTitle'];
+      addOnsPrice = json['addOnsPrice'];
+    }
+    calories = json['calories'] is int ? json['calories'] : int.tryParse(json['calories']?.toString() ?? '');
+    proteins = json['proteins'] is int ? json['proteins'] : int.tryParse(json['proteins']?.toString() ?? '');
+    reviewsSum = num.tryParse('${json['reviewsSum'] ?? 0}') ?? 0.0;
     takeawayOption = json['takeawayOption'];
     name = json['name'];
-    reviewAttributes = json['reviewAttributes'];
-    productSpecification = json['product_specification'];
-    itemAttribute = json['item_attribute'] != null ? ItemAttribute.fromJson(json['item_attribute']) : null;
-    id = json['id'];
-    quantity = json['quantity'];
-    grams = json['grams'];
-    reviewsCount = json['reviewsCount'] ?? 0.0;
-    disPrice = json['disPrice'] ?? "0";
-    photos = json['photos'] ?? [];
+    reviewAttributes = json['reviewAttributes'] is Map ? Map<String, dynamic>.from(json['reviewAttributes']) : null;
+    final rawSpec = json['product_specification'] ?? json['specification'];
+    productSpecification = rawSpec is Map ? Map<String, dynamic>.from(rawSpec) : null;
+    final rawAttr = json['item_attribute'] ?? json['itemAttribute'];
+    itemAttribute = rawAttr is Map ? ItemAttribute.fromJson(Map<String, dynamic>.from(rawAttr)) : null;
+    id = json['id']?.toString();
+    quantity = json['quantity'] is int ? json['quantity'] : int.tryParse(json['quantity']?.toString() ?? '');
+    grams = json['grams'] is int ? json['grams'] : int.tryParse(json['grams']?.toString() ?? '');
+    reviewsCount = num.tryParse('${json['reviewsCount'] ?? 0}') ?? 0;
+    disPrice = (json['disPrice'] ?? json['discountPrice'] ?? "0").toString();
+    photos = json['photos'] is List ? json['photos'] : [];
     nonveg = json['nonveg'];
     photo = json['photo'];
-    price = json['price'];
-    categoryID = json['categoryID'];
+    price = (json['price'] ?? "0").toString();
+    categoryID = (json['categoryID'] ?? json['categoryId'])?.toString();
     description = json['description'];
-    createdAt = json['createdAt'];
-    if (json['taxSetting'] != null) {
+    createdAt = Timestamp.parse(json['createdAt']);
+    if (json['taxSetting'] is List) {
       taxSetting = <TaxModel>[];
-      json['taxSetting'].forEach((v) {
-        taxSetting!.add(TaxModel.fromJson(v));
-      });
+      for (final v in json['taxSetting']) {
+        if (v is Map) {
+          taxSetting!.add(TaxModel.fromJson(Map<String, dynamic>.from(v)));
+        }
+      }
     }
   }
 
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = <String, dynamic>{};
-    data['fats'] = fats;
-    data['vendorID'] = vendorID;
-    data['veg'] = veg;
-    data['publish'] = publish;
-    data['addOnsTitle'] = addOnsTitle;
-    data['addOnsPrice'] = addOnsPrice;
-    data['calories'] = calories;
-    data['proteins'] = proteins;
-    data['reviewsSum'] = reviewsSum;
-    data['takeawayOption'] = takeawayOption;
-    data['name'] = name;
-    data['reviewAttributes'] = reviewAttributes;
-    data['product_specification'] = productSpecification;
-    if (itemAttribute != null) {
-      data['item_attribute'] = itemAttribute!.toJson();
+    if (id != null && id!.isNotEmpty) {
+      data['id'] = id;
     }
-    data['id'] = id;
-    data['quantity'] = quantity;
-    data['grams'] = grams;
-    data['reviewsCount'] = reviewsCount;
-    data['disPrice'] = disPrice;
-    data['photos'] = photos;
-    data['nonveg'] = nonveg;
-    data['photo'] = photo;
-    data['price'] = price;
-    data['categoryID'] = categoryID;
-    data['description'] = description;
-    data['createdAt'] = createdAt;
+    data['fats'] = fats ?? 0;
+    data['vendorID'] = vendorID;
+    data['veg'] = veg ?? true;
+    data['nonveg'] = nonveg ?? false;
+    data['publish'] = publish ?? true;
+    data['takeawayOption'] = takeawayOption ?? false;
+    data['calories'] = calories ?? 0;
+    data['proteins'] = proteins ?? 0;
+    data['grams'] = grams ?? 0;
+    data['quantity'] = quantity ?? -1;
+    data['name'] = name ?? '';
+    data['description'] = description ?? '';
+    data['categoryId'] = categoryID;
+    data['price'] = double.tryParse(price ?? '0') ?? 0;
+    final parsedDiscount = double.tryParse(disPrice ?? '');
+    if (parsedDiscount != null && parsedDiscount > 0) {
+      data['discountPrice'] = parsedDiscount;
+    } else {
+      data['discountPrice'] = null;
+    }
+    data['photo'] = photo ?? '';
+    data['photos'] = (photos ?? []).map((e) => e.toString()).toList();
+
+    final titles = addOnsTitle ?? [];
+    final prices = addOnsPrice ?? [];
+    final List<Map<String, dynamic>> addOns = [];
+    for (int i = 0; i < titles.length; i++) {
+      final title = titles[i]?.toString().trim() ?? '';
+      if (title.isEmpty) continue;
+      final addOnPrice = i < prices.length
+          ? (double.tryParse(prices[i]?.toString() ?? '0') ?? 0)
+          : 0;
+      addOns.add({'title': title, 'price': addOnPrice});
+    }
+    data['addOns'] = addOns;
+
+    if (productSpecification != null) {
+      data['specification'] = productSpecification!.map(
+        (key, value) => MapEntry(key, value?.toString() ?? ''),
+      );
+    }
+    if (itemAttribute != null) {
+      data['itemAttribute'] = itemAttribute!.toJson();
+    }
+    if (createdAt != null) {
+      data['createdAt'] = createdAt!.toJson();
+    }
     if (taxSetting != null) {
       data['taxSetting'] = taxSetting!.map((v) => v.toJson()).toList();
     }
@@ -157,9 +191,7 @@ class ItemAttribute {
     if (attributes != null) {
       data['attributes'] = attributes!.map((v) => v.toJson()).toList();
     }
-    if (variants != null) {
-      data['variants'] = variants!.map((v) => v.toJson()).toList();
-    }
+    data['variants'] = variants?.map((v) => v.toJson()).toList() ?? [];
     return data;
   }
 }
@@ -171,14 +203,15 @@ class Attributes {
   Attributes({this.attributeId, this.attributeOptions});
 
   Attributes.fromJson(Map<String, dynamic> json) {
-    attributeId = json['attribute_id'];
-    attributeOptions = json['attribute_options'].cast<String>();
+    attributeId = (json['attribute_id'] ?? json['attributeId'])?.toString();
+    final opts = json['attribute_options'] ?? json['attributeOptions'];
+    attributeOptions = opts is List ? opts.map((e) => e.toString()).toList() : [];
   }
 
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = <String, dynamic>{};
-    data['attribute_id'] = attributeId;
-    data['attribute_options'] = attributeOptions;
+    data['attributeId'] = attributeId ?? '';
+    data['attributeOptions'] = attributeOptions ?? <String>[];
     return data;
   }
 }
@@ -193,20 +226,22 @@ class Variants {
   Variants({this.variantId, this.variantImage, this.variantPrice, this.variantQuantity, this.variantSku});
 
   Variants.fromJson(Map<String, dynamic> json) {
-    variantId = json['variant_id'];
-    variantImage = json['variant_image'];
-    variantPrice = json['variant_price'] ?? '0';
-    variantQuantity = json['variant_quantity'] ?? '0';
-    variantSku = json['variant_sku'];
+    variantId = (json['variant_id'] ?? json['variantId'])?.toString();
+    variantImage = (json['variant_image'] ?? json['variantImage'])?.toString();
+    variantPrice = (json['variant_price'] ?? json['variantPrice'] ?? '0').toString();
+    variantQuantity = (json['variant_quantity'] ?? json['variantQuantity'] ?? '0').toString();
+    variantSku = (json['variant_sku'] ?? json['variantSku'])?.toString();
   }
 
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = <String, dynamic>{};
-    data['variant_id'] = variantId;
-    data['variant_image'] = variantImage;
-    data['variant_price'] = variantPrice;
-    data['variant_quantity'] = variantQuantity;
-    data['variant_sku'] = variantSku;
+    data['variantId'] = variantId ?? '';
+    if (variantImage != null && variantImage!.isNotEmpty) {
+      data['variantImage'] = variantImage;
+    }
+    data['variantPrice'] = double.tryParse(variantPrice ?? '0') ?? 0;
+    data['variantQuantity'] = int.tryParse(variantQuantity ?? '-1') ?? -1;
+    data['variantSku'] = variantSku ?? '';
     return data;
   }
 }

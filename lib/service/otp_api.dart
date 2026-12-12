@@ -1,73 +1,98 @@
-import 'dart:convert';
+import 'package:restaurant/models/user_model.dart';
+import 'package:restaurant/services/api_config.dart';
+import 'package:restaurant/services/api_service.dart';
+import 'package:restaurant/utils/preferences.dart';
 
-import 'package:http/http.dart' as http;
-import 'package:restaurant/firebase_options.dart';
+class OtpVerifyResult {
+  final bool ok;
+  final bool isNewUser;
+  final UserModel? user;
+  final String? message;
 
-/// Server-side WhatsApp OTP via Cloud Functions (Redis + MSG91).
-/// OTP is never returned to the client.
+  OtpVerifyResult({
+    required this.ok,
+    this.isNewUser = false,
+    this.user,
+    this.message,
+  });
+}
+
+/// Server-side WhatsApp OTP via self-hosted backend (/auth/otp/send & /auth/otp/verify).
 class OtpApi {
   OtpApi._();
 
-  static Uri _callableUri(String functionName) {
-    final projectId = DefaultFirebaseOptions.currentPlatform.projectId;
-    return Uri.parse(
-      'https://us-central1-$projectId.cloudfunctions.net/$functionName',
-    );
-  }
-
-  static Future<_CallableResult> _call(
-    String functionName,
-    Map<String, dynamic> data,
-  ) async {
+  static Future<String?> sendOtp({required String phoneNumber}) async {
     try {
-      final response = await http
-          .post(
-            _callableUri(functionName),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'data': data}),
-          )
-          .timeout(const Duration(seconds: 20));
-
-      final decoded = jsonDecode(response.body);
-      if (decoded is Map && decoded['error'] != null) {
-        final err = decoded['error'];
-        final message = err is Map
-            ? (err['message']?.toString() ?? 'Request failed')
-            : err.toString();
-        return _CallableResult(ok: false, message: message);
+      final api = ApiService();
+      final response = await api.post(
+        ApiConfig.otpSend,
+        {'phone': phoneNumber},
+        needsAuth: false,
+      );
+      if (api.isSuccess(response)) {
+        return null;
       }
-      if (response.statusCode != 200) {
-        return _CallableResult(ok: false, message: 'Request failed (${response.statusCode})');
-      }
-      final result = decoded is Map ? decoded['result'] : null;
-      if (result is Map && result['ok'] == true) {
-        return _CallableResult(ok: true);
-      }
-      return _CallableResult(ok: false, message: 'Unexpected response');
+      return api.getErrorMessage(response);
     } catch (e) {
-      return _CallableResult(ok: false, message: e.toString());
+      return e.toString();
     }
   }
 
-  static Future<String?> sendOtp({required String phoneNumber}) async {
-    final result = await _call('sendWhatsAppOtp', {'phoneNumber': phoneNumber});
-    return result.ok ? null : (result.message ?? 'Failed to send OTP');
-  }
-
-  static Future<bool> verifyOtp({
+  static Future<OtpVerifyResult> verifyOtp({
     required String phoneNumber,
     required String otp,
+    String? countryCode,
   }) async {
-    final result = await _call('verifyWhatsAppOtp', {
-      'phoneNumber': phoneNumber,
-      'otp': otp,
-    });
-    return result.ok;
-  }
-}
+    try {
+      final api = ApiService();
+      final body = <String, dynamic>{
+        'phone': phoneNumber,
+        'otp': otp,
+        'role': 'vendor',
+        if (countryCode != null && countryCode.isNotEmpty)
+          'countryCode': countryCode,
+      };
+      final response = await api.post(
+        ApiConfig.otpVerify,
+        body,
+        needsAuth: false,
+      );
 
-class _CallableResult {
-  final bool ok;
-  final String? message;
-  _CallableResult({required this.ok, this.message});
+      if (!api.isSuccess(response)) {
+        return OtpVerifyResult(
+          ok: false,
+          message: api.getErrorMessage(response),
+        );
+      }
+
+      final data = api.parseResponse(response);
+      final accessToken = data['accessToken']?.toString();
+      final refreshToken = data['refreshToken']?.toString();
+      if (accessToken != null && accessToken.isNotEmpty) {
+        await Preferences.setString(Preferences.accessToken, accessToken);
+      }
+      if (refreshToken != null && refreshToken.isNotEmpty) {
+        await Preferences.setString(Preferences.refreshToken, refreshToken);
+      }
+
+      UserModel? user;
+      if (data['user'] is Map) {
+        user = UserModel.fromJson(Map<String, dynamic>.from(data['user']));
+        if (user.id != null && user.id!.isNotEmpty) {
+          await Preferences.setString(Preferences.userId, user.id!);
+        }
+        if (user.vendorID != null && user.vendorID!.isNotEmpty) {
+          await Preferences.setString(Preferences.vendorId, user.vendorID!);
+        }
+      }
+
+      return OtpVerifyResult(
+        ok: true,
+        isNewUser: data['isNewUser'] == true,
+        user: user,
+      );
+    } catch (e) {
+      return OtpVerifyResult(ok: false, message: e.toString());
+    }
+  }
 }

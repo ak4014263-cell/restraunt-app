@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:restaurant/utils/timestamp.dart';
 
 class InboxModel {
   String? senderId;
@@ -26,16 +26,21 @@ class InboxModel {
   });
 
   factory InboxModel.fromJson(Map<String, dynamic> parsedJson) {
+    final participants = parsedJson['sender_receiver_id'] is List
+        ? List<String>.from(parsedJson['sender_receiver_id'].map((e) => e.toString()))
+        : (parsedJson['participantAId'] != null
+            ? [parsedJson['participantAId'].toString(), (parsedJson['participantBId'] ?? '').toString()]
+            : <String>[]);
     return InboxModel(
-        senderId: parsedJson['senderId'] ?? '',
+        senderId: (parsedJson['senderId'] ?? parsedJson['participantAId'] ?? '').toString(),
         lastMessage: parsedJson['lastMessage'],
-        orderId: parsedJson['orderId'],
-        receiverId: parsedJson['receiverId'] ?? '',
-        lastSenderId: parsedJson['lastSenderId'] ?? '',
-        createdAt: parsedJson['createdAt'] ?? Timestamp.now(),
+        orderId: (parsedJson['orderId'] ?? parsedJson['id'])?.toString(),
+        receiverId: (parsedJson['receiverId'] ?? parsedJson['participantBId'] ?? '').toString(),
+        lastSenderId: parsedJson['lastSenderId']?.toString() ?? '',
+        createdAt: Timestamp.parse(parsedJson['createdAt'] ?? parsedJson['updatedAt']) ?? Timestamp.now(),
         chatType: parsedJson['chatType'] ?? '',
         lastMessageType: parsedJson['lastMessageType'],
-        senderReceiverId: List<String>.from(parsedJson['sender_receiver_id'] ?? []),
+        senderReceiverId: participants,
         type: parsedJson['type']);
   }
 

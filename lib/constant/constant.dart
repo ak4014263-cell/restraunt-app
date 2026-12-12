@@ -2,10 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:mailer/mailer.dart';
-import 'package:mailer/smtp_server.dart';
+import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
+import 'package:mime/mime.dart';
 import 'package:restaurant/constant/show_toast_dialog.dart';
+import 'package:restaurant/services/api_service.dart';
 import 'package:restaurant/models/admin_commission.dart';
 import 'package:restaurant/models/advertisement_model.dart';
 import 'package:restaurant/models/coupon_model.dart';
@@ -17,11 +18,12 @@ import 'package:restaurant/models/permission_model.dart';
 import 'package:restaurant/models/tax_model.dart';
 import 'package:restaurant/models/user_model.dart';
 import 'package:restaurant/models/zone_model.dart';
+import 'package:restaurant/services/api_config.dart';
 import 'package:restaurant/themes/app_them_data.dart';
 
 import 'package:restaurant/utils/preferences.dart';
+import 'package:restaurant/utils/timestamp.dart';
 import 'package:restaurant/widget/permission_dialog.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -119,7 +121,10 @@ class Constant {
   static const String noRiderAvailable = "No Rider Available";
 
   /// Restaurant-facing label — No Rider is NOT cancelled.
-  static String statusDisplayLabel({required String? status}) {
+  static String statusDisplayLabel({required String? status, String? stage}) {
+    if (stage != null && stage.isNotEmpty && (status == "Driver Accepted" || status == "Order Shipped" || status == "In Transit")) {
+      return stage;
+    }
     if (status == noRiderAvailable) {
       return "Waiting for delivery partner";
     }
@@ -251,9 +256,14 @@ class Constant {
 
   static double calculateAdminCommissionTax(double adminCommissionAmount) {
     double amount = 0.0;
+    bool hasConfiguredTax = false;
     for (final tax in enabledAdminCommissionTaxes) {
       if (_isTcsTax(tax) || _isTdsTax(tax)) continue;
+      hasConfiguredTax = true;
       amount += calculateTax(amount: adminCommissionAmount.toString(), taxModel: tax);
+    }
+    if (!hasConfiguredTax && adminCommissionAmount > 0) {
+      return adminCommissionAmount * 0.18;
     }
     return amount;
   }
@@ -370,10 +380,28 @@ class Constant {
   }
 
   static Future<String> uploadUserImageToFireStorage(File image, String filePath, String fileName) async {
-    Reference upload = FirebaseStorage.instance.ref().child('$filePath/$fileName');
-    UploadTask uploadTask = upload.putFile(image);
-    var downloadUrl = await (await uploadTask.whenComplete(() {})).ref.getDownloadURL();
-    return downloadUrl.toString();
+    final token = Preferences.getString(Preferences.accessToken);
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('${ApiConfig.baseUrl}${ApiConfig.upload}'),
+    );
+    if (token.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+    final mimeType = lookupMimeType(image.path) ?? 'image/jpeg';
+    request.files.add(await http.MultipartFile.fromPath(
+      'file',
+      image.path,
+      filename: fileName,
+      contentType: MediaType.parse(mimeType),
+    ));
+    final streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      final data = jsonDecode(response.body);
+      return data['url']?.toString() ?? '';
+    }
+    throw Exception('Upload failed (${response.statusCode}): ${response.body}');
   }
 
   static Future<void> makePhoneCall(String phoneNumber) async {
@@ -527,9 +555,7 @@ class Constant {
 
   static MailSettings? mailSettings;
 
-  static final smtpServer = SmtpServer(mailSettings!.host.toString(),
-      username: mailSettings!.userName.toString(), password: mailSettings!.password.toString(), port: 465, ignoreBadCertificate: false, ssl: true, allowInsecure: true);
-
+  /// Sends an e-mail through the server (the SMTP account saved in the admin panel). The password never reaches the app.
   static Future<void> sendMail({
     String? subject,
     String? body,
@@ -538,37 +564,33 @@ class Constant {
     List<File>? attachments,
     String? attachmentName,
   }) async {
-    if (mailSettings == null || recipients == null) {
-      throw Exception('Mail settings are not configured.');
+    if (recipients == null && isAdmin != true) {
+      throw Exception('No recipient for the e-mail.');
     }
-    if (isAdmin == true) {
-      recipients.add(mailSettings!.userName.toString());
+    final files = <Map<String, String>>[];
+    for (final file in attachments ?? <File>[]) {
+      files.add({
+        'name': attachmentName ?? file.uri.pathSegments.last,
+        'contentBase64': base64Encode(await file.readAsBytes()),
+      });
     }
-    final message = Message()
-      ..from = Address(mailSettings!.userName.toString(), mailSettings!.fromName.toString())
-      ..recipients = recipients
-      ..subject = subject
-      ..text = body
-      ..html = body;
-
-    if (attachments != null) {
-      for (final file in attachments) {
-        message.attachments.add(FileAttachment(file)..fileName = attachmentName ?? file.uri.pathSegments.last);
-      }
-    }
-
     try {
-      final sendReport = await send(message, smtpServer);
-      print('Message sent: $sendReport');
-    } on MailerException catch (e) {
-      print(e);
-      print('Message not sent.');
-      for (var p in e.problems) {
-        print('Problem: ${p.code}: ${p.msg}');
+      final api = ApiService();
+      final response = await api.post('/mail/send', {
+        'subject': subject ?? '',
+        'body': body ?? '',
+        'recipients': (recipients ?? []).map((e) => e.toString()).toList(),
+        'isAdmin': isAdmin == true,
+        if (files.isNotEmpty) 'attachments': files,
+      });
+      if (!api.isSuccess(response)) {
+        throw Exception(api.getErrorMessage(response));
       }
+    } catch (e) {
+      print('Message not sent: $e');
+      rethrow;
     }
   }
-
   static Color statusTranslatedText({required String? status}) {
     if (status == orderPlaced) {
       return AppThemeData.grey50;

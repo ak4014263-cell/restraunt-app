@@ -10,20 +10,16 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:restaurant/app/chat_screens/full_screen_image_viewer.dart';
 import 'package:restaurant/app/chat_screens/full_screen_video_viewer.dart';
-import 'package:restaurant/constant/collection_name.dart';
 import 'package:restaurant/constant/constant.dart';
 import 'package:restaurant/constant/show_toast_dialog.dart';
 import 'package:restaurant/controller/chat_controller.dart';
 import 'package:restaurant/models/conversation_model.dart';
 import 'package:restaurant/themes/app_them_data.dart';
 import 'package:restaurant/utils/dark_theme_provider.dart';
-import 'package:restaurant/utils/dynamic_traslator.dart';
 
 import 'package:restaurant/utils/fire_store_utils.dart';
 import 'package:restaurant/utils/network_image_widget.dart';
 import 'package:restaurant/utils/translation_notifier.dart';
-import 'package:restaurant/widget/firebase_pagination/src/firestore_pagination.dart';
-import 'package:restaurant/widget/firebase_pagination/src/models/view_type.dart';
 import 'package:restaurant/widget/translated_text.dart';
 
 import 'ChatVideoContainer.dart';
@@ -75,20 +71,21 @@ class ChatScreen extends StatelessWidget {
                     onTap: () {
                       FocusScope.of(context).unfocus();
                     },
-                    child: FirestorePagination(
-                      reverse: true,
-                      controller: controller.scrollController.value,
-                      physics: const BouncingScrollPhysics(),
-                      itemBuilder: (context, documentSnapshots, index) {
-                        ConversationModel chatmodel = ConversationModel.fromJson(documentSnapshots[index].data() as Map<String, dynamic>);
-                        log("chatmodel :: ${chatmodel.id}");
-                        return chatItemView(themeChange, context, chatmodel.senderId == FireStoreUtils.getCurrentUid(), chatmodel);
-                      },
-                      onEmpty: Constant.showEmptyView(message: "No conversion found"),
-                      query: FireStoreUtils.fireStore.collection(CollectionName.chat).doc(controller.orderId.value).collection("thread").orderBy('createdAt', descending: true),
-                      isLive: true,
-                      viewType: ViewType.list,
-                    ),
+                    child: controller.isLoading.value
+                        ? Constant.loader()
+                        : controller.messages.isEmpty
+                            ? Constant.showEmptyView(message: "No conversion found")
+                            : ListView.builder(
+                                reverse: true,
+                                controller: controller.scrollController.value,
+                                physics: const BouncingScrollPhysics(),
+                                itemCount: controller.messages.length,
+                                itemBuilder: (context, index) {
+                                  ConversationModel chatmodel = controller.messages[index];
+                                  log("chatmodel :: ${chatmodel.id}");
+                                  return chatItemView(themeChange, context, chatmodel.senderId == FireStoreUtils.getCurrentUid(), chatmodel);
+                                },
+                              ),
                   ),
                 ),
                 Container(

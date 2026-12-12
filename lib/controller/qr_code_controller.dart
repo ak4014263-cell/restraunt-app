@@ -5,7 +5,6 @@ import 'package:restaurant/models/vendor_model.dart';
 class QrCodeController extends GetxController {
   @override
   void onInit() {
-    // TODO: implement onInit
     getArgument();
     super.onInit();
   }

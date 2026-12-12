@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart' hide Constant;
+import 'package:restaurant/utils/timestamp.dart';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -255,7 +255,7 @@ class AddStoryScreen extends StatelessWidget {
                       InkWell(
                         onTap: () async {
                           ShowToastDialog.showLoader("Please wait");
-                          await FireStoreUtils.removeStory(Constant.userModel!.vendorID.toString()).then((value) async {
+                          await FireStoreUtils.removeStory(controller.storyModel.value.id ?? '').then((value) async {
                             ShowToastDialog.closeLoader();
                             ShowToastDialog.showToast("Story remove successfully");
                             await controller.getStory();

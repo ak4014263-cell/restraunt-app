@@ -1,26 +1,16 @@
-import 'dart:convert';
-
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
-import 'package:restaurant/firebase_options.dart';
 import 'package:restaurant/models/product_model.dart';
+import 'package:restaurant/services/api_config.dart';
+import 'package:restaurant/services/api_service.dart';
+import 'package:restaurant/utils/preferences.dart';
+import 'package:restaurant/utils/timestamp.dart';
 
-/// Redis-backed owner menu API (Cloud Functions).
-/// Includes unpublished products. Never connects to Redis directly.
+/// Backend owner menu API.
+/// Includes unpublished products.
 class MenuApi {
   MenuApi._();
 
-  static Uri _callableUri(String functionName) {
-    final projectId = DefaultFirebaseOptions.currentPlatform.projectId;
-    return Uri.parse(
-      'https://us-central1-$projectId.cloudfunctions.net/$functionName',
-    );
-  }
-
   /// Full restaurant catalog for the signed-in owner/employee.
-  /// Returns null if the call fails (caller should fall back to Firestore).
   static Future<List<ProductModel>?> getOwnerMenu({
     required String vendorId,
     bool forceRefresh = false,
@@ -30,49 +20,26 @@ class MenuApi {
     }
 
     try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) {
+      final token = Preferences.getString(Preferences.accessToken);
+      if (token.isEmpty) {
         return null;
       }
-      final idToken = await user.getIdToken();
 
-      final response = await http
-          .post(
-            _callableUri('getVendorOwnerMenu'),
-            headers: {
-              'Authorization': 'Bearer $idToken',
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode({
-              'data': {
-                'vendorId': vendorId,
-                'forceRefresh': forceRefresh,
-              },
-            }),
-          )
-          .timeout(const Duration(seconds: 8));
+      final api = ApiService();
+      final response = await api.get(
+        ApiConfig.vendorMenu(vendorId),
+        queryParams: forceRefresh ? {'forceRefresh': 'true'} : null,
+      );
 
-      final decoded = jsonDecode(response.body);
-      if (decoded is Map && decoded['error'] != null) {
+      if (!api.isSuccess(response)) {
         if (kDebugMode) {
-          debugPrint('[MenuApi] callable error: ${decoded['error']}');
-        }
-        return null;
-      }
-      if (response.statusCode != 200) {
-        if (kDebugMode) {
-          debugPrint(
-              '[MenuApi] HTTP ${response.statusCode}: ${response.body}');
+          debugPrint('[MenuApi] HTTP ${response.statusCode}: ${response.body}');
         }
         return null;
       }
 
-      final result = decoded is Map ? decoded['result'] : null;
-      if (result is! Map || result['ok'] != true) {
-        return null;
-      }
-
-      final productsRaw = result['products'];
+      final decoded = api.parseResponse(response);
+      final productsRaw = decoded['products'] ?? decoded['data'] ?? decoded;
       final list = <ProductModel>[];
       if (productsRaw is List) {
         for (final item in productsRaw) {
@@ -84,12 +51,6 @@ class MenuApi {
             );
           }
         }
-      }
-
-      if (kDebugMode) {
-        debugPrint(
-          '[MenuApi] owner menu source=${result['source']} items=${list.length}',
-        );
       }
       return list;
     } catch (e, s) {

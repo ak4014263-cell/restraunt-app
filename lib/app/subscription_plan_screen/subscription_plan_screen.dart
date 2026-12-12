@@ -3,7 +3,6 @@ import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:restaurant/constant/constant.dart';
-import 'package:restaurant/constant/show_toast_dialog.dart';
 import 'package:restaurant/app/subscription_plan_screen/select_payment_screen.dart';
 import 'package:restaurant/controller/subscription_controller.dart';
 import 'package:restaurant/models/subscription_plan_model.dart';

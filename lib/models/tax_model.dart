@@ -21,9 +21,9 @@ class TaxModel {
 
   TaxModel.fromJson(Map<String, dynamic> json) {
     country = json['country'];
-    enable = json['enable'].toString().toLowerCase() == 'true' ? true : false;
-    tax = json['tax'];
-    id = json['id'];
+    enable = (json['enable'] ?? json['enabled']).toString().toLowerCase() == 'true';
+    tax = json['tax']?.toString();
+    id = json['id']?.toString();
     type = json['type'];
     title = json['title'];
     scope = json['scope'];

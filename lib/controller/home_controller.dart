@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:developer';
-import 'package:cloud_firestore/cloud_firestore.dart' hide Constant;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:get/get.dart';
-import 'package:restaurant/constant/collection_name.dart';
 import 'package:restaurant/constant/constant.dart';
+import 'package:restaurant/constant/show_toast_dialog.dart';
+import 'package:restaurant/services/api_config.dart';
+import 'package:restaurant/services/api_service.dart';
+import 'package:restaurant/services/socket_service.dart';
 import 'package:restaurant/models/order_model.dart';
 import 'package:restaurant/models/tax_model.dart';
 import 'package:restaurant/models/user_model.dart';
@@ -13,27 +15,51 @@ import 'package:restaurant/models/vendor_model.dart';
 import 'package:restaurant/service/audio_player_service.dart';
 import 'package:restaurant/utils/fire_store_utils.dart';
 
-class HomeController extends GetxController {
+class HomeController extends GetxController with WidgetsBindingObserver {
   RxBool isLoading = true.obs;
+
+  /// Bumped to rebuild the tab controller when we jump to a tab from code.
+  RxInt tabEpoch = 0.obs;
+  Timer? _pollTimer;
+
+  /// Jump to the New tab and reload orders (used when a notification is tapped).
+  Future<void> showNewOrders() async {
+    selectedTabIndex.value = 0;
+    tabEpoch.value++;
+    await refreshOrdersNow(playSoundIfNew: false);
+  }
 
   Rx<TextEditingController> estimatedTimeController = TextEditingController().obs;
 
   RxInt selectedTabIndex = 0.obs;
 
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _ordersSub;
   Set<String> _knownNewOrderIds = <String>{};
   bool _applyingOrders = false;
 
   @override
   void onInit() {
     getUserProfile();
+    WidgetsBinding.instance.addObserver(this);
+    // Safety net: poll so the board stays current even if a socket event is missed.
+    _pollTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      refreshOrdersNow(playSoundIfNew: true);
+    });
     super.onInit();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      SocketService().ensureConnected();
+      refreshOrdersNow(playSoundIfNew: true);
+    }
+  }
+
+  @override
   void onClose() {
-    _ordersSub?.cancel();
-    _ordersSub = null;
+    _pollTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    SocketService().off('order.updated');
     super.onClose();
   }
 
@@ -90,9 +116,7 @@ class HomeController extends GetxController {
   Future<void> getAllDriverList() async {
     await FireStoreUtils.getAvalibleDrivers().then(
       (value) {
-        if (value.isNotEmpty == true) {
-          driverUserList.value = value;
-        }
+        driverUserList.value = value;
       },
     );
     isLoading.value = false;
@@ -103,28 +127,16 @@ class HomeController extends GetxController {
   static const int _liveOrderLimit = 100;
 
   Future<void> getOrder() async {
-    await _ordersSub?.cancel();
-    _ordersSub = null;
-
     final vendorId = Constant.userModel?.vendorID ?? userModel.value.vendorID;
     if (vendorId == null || vendorId.isEmpty) {
       return;
     }
 
-    _ordersSub = FireStoreUtils.fireStore
-        .collection(CollectionName.restaurantOrders)
-        .where('vendorID', isEqualTo: vendorId)
-        .orderBy('createdAt', descending: true)
-        .limit(_liveOrderLimit)
-        .snapshots()
-        .listen(
-      (event) async {
-        await _applyOrderDocs(event.docs, playSoundIfNew: true);
-      },
-      onError: (Object e, StackTrace st) {
-        log('HomeController orders stream error: $e\n$st');
-      },
-    );
+    SocketService().off('order.updated');
+    SocketService().onOrderUpdate((_) {
+      refreshOrdersNow(playSoundIfNew: true);
+    });
+    await refreshOrdersNow(playSoundIfNew: true);
   }
 
   /// One-shot refresh used after reject/FCM so UI paints even if TabBarView was stale.
@@ -132,33 +144,61 @@ class HomeController extends GetxController {
     final vendorId = Constant.userModel?.vendorID ?? userModel.value.vendorID;
     if (vendorId == null || vendorId.isEmpty) return;
     try {
-      final snap = await FireStoreUtils.fireStore
-          .collection(CollectionName.restaurantOrders)
-          .where('vendorID', isEqualTo: vendorId)
-          .orderBy('createdAt', descending: true)
-          .limit(_liveOrderLimit)
-          .get();
-      await _applyOrderDocs(snap.docs, playSoundIfNew: playSoundIfNew);
+      final api = ApiService();
+      final response = await api.get(
+        ApiConfig.orders,
+        queryParams: {'vendorID': vendorId, 'limit': '$_liveOrderLimit'},
+      );
+      if (api.isSuccess(response)) {
+        final data = api.parseResponse(response);
+        final list = data['items'] ?? data['data'] ?? data['orders'] ?? data;
+        if (list is List) {
+          final docs = list
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+          await _applyOrderDocs(docs, playSoundIfNew: playSoundIfNew);
+        }
+      }
     } catch (e, st) {
       log('HomeController.refreshOrdersNow: $e\n$st');
     }
   }
 
   Future<void> _applyOrderDocs(
-    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs, {
+    List<Map<String, dynamic>> docs, {
     required bool playSoundIfNew,
   }) async {
     if (_applyingOrders) return;
     _applyingOrders = true;
     try {
       final List<OrderModel> nextAll = [];
+      final Set<String> hydratedReady = {};
+      final Set<String> hydratedHandover = {};
       for (final element in docs) {
         try {
-          nextAll.add(OrderModel.fromJson(element.data()));
+          final order = OrderModel.fromJson(element);
+          nextAll.add(order);
+          final orderId = order.id?.toString() ?? '';
+          if (orderId.isNotEmpty) {
+            final pd = element['partnerData'] is Map ? element['partnerData'] as Map : null;
+            final hasReadyAt = pd != null && pd['readyAt'] != null && pd['readyAt'].toString().isNotEmpty;
+            final hasHandoverAt = pd != null && pd['handoverAt'] != null && pd['handoverAt'].toString().isNotEmpty;
+            // "Order Shipped" now means the driver picked it up, which is BEFORE the restaurant's handover.
+            final isPastHandoverStatus = order.status == Constant.orderInTransit || order.status == Constant.orderCompleted;
+            if (hasReadyAt || isPastHandoverStatus) {
+              hydratedReady.add(orderId);
+            }
+            if (hasHandoverAt || isPastHandoverStatus) {
+              hydratedHandover.add(orderId);
+            }
+          }
         } catch (e, st) {
-          log('HomeController skip bad order ${element.id}: $e\n$st');
+          log('HomeController skip bad order ${element['id']}: $e\n$st');
         }
       }
+      readyOrderIds.addAll(hydratedReady);
+      handoverOrderIds.addAll(hydratedHandover);
 
       final nextNew =
           nextAll.where((p0) => p0.status == Constant.orderPlaced).toList();
@@ -211,6 +251,55 @@ class HomeController extends GetxController {
       }
     } finally {
       _applyingOrders = false;
+    }
+  }
+
+  final RxSet<String> readyOrderIds = <String>{}.obs;
+  final RxSet<String> handoverOrderIds = <String>{}.obs;
+  final RxString busyOrderActionId = ''.obs;
+
+  Future<void> markOrderReady(String orderId) async {
+    if (orderId.isEmpty || readyOrderIds.contains(orderId) || busyOrderActionId.value == orderId) {
+      return;
+    }
+    busyOrderActionId.value = orderId;
+    try {
+      final res = await ApiService().post(ApiConfig.orderReady(orderId), {});
+      if (ApiService().isSuccess(res)) {
+        readyOrderIds.add(orderId);
+        ShowToastDialog.showToast("Order marked ready");
+        await refreshOrdersNow(playSoundIfNew: false);
+      } else {
+        ShowToastDialog.showToast(ApiService().getErrorMessage(res));
+      }
+    } catch (e) {
+      ShowToastDialog.showToast("Failed to mark order ready");
+    } finally {
+      busyOrderActionId.value = '';
+    }
+  }
+
+  Future<void> markOrderHandover(String orderId) async {
+    if (orderId.isEmpty ||
+        !readyOrderIds.contains(orderId) ||
+        handoverOrderIds.contains(orderId) ||
+        busyOrderActionId.value == orderId) {
+      return;
+    }
+    busyOrderActionId.value = orderId;
+    try {
+      final res = await ApiService().post(ApiConfig.orderHandover(orderId), {});
+      if (ApiService().isSuccess(res)) {
+        handoverOrderIds.add(orderId);
+        ShowToastDialog.showToast("Order handed over");
+        await refreshOrdersNow(playSoundIfNew: false);
+      } else {
+        ShowToastDialog.showToast(ApiService().getErrorMessage(res));
+      }
+    } catch (e) {
+      ShowToastDialog.showToast("Failed to mark order handover");
+    } finally {
+      busyOrderActionId.value = '';
     }
   }
 }

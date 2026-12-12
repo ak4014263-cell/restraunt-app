@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:restaurant/utils/timestamp.dart';
 
 class RatingModel {
   String? id;
@@ -32,22 +32,26 @@ class RatingModel {
   });
 
   factory RatingModel.fromJson(Map<String, dynamic> parsedJson) {
-    print(parsedJson['rating']);
-    print(parsedJson['rating'].runtimeType);
+    final customer = parsedJson['customer'] is Map ? Map<String, dynamic>.from(parsedJson['customer']) : null;
+    final customerName = customer != null
+        ? '${customer['firstName'] ?? ''} ${customer['lastName'] ?? ''}'.trim()
+        : '';
     return RatingModel(
         comment: parsedJson['comment'] ?? '',
-        photos: parsedJson['photos'] ?? '',
-        rating: parsedJson['rating'] ?? 0.0,
-        id: parsedJson['Id'] ?? '',
-        orderId: parsedJson['orderid'] ?? '',
-        vendorId: parsedJson['VendorId'] ?? '',
-        productId: parsedJson['productId'] ?? '',
-        driverId: parsedJson['driverId'] ?? '',
-        customerId: parsedJson['CustomerId'] ?? '',
-        uname: parsedJson['uname'] ?? '',
-        reviewAttributes: parsedJson['reviewAttributes'] ?? {},
-        createdAt: parsedJson['createdAt'] ?? Timestamp.now(),
-        profile: parsedJson['profile'] ?? '');
+        photos: parsedJson['photos'] is List ? parsedJson['photos'] : [],
+        rating: double.tryParse('${parsedJson['rating'] ?? 0.0}') ?? 0.0,
+        id: (parsedJson['Id'] ?? parsedJson['id'] ?? '').toString(),
+        orderId: (parsedJson['orderid'] ?? parsedJson['orderId'] ?? '').toString(),
+        vendorId: (parsedJson['VendorId'] ?? parsedJson['vendorId'] ?? '').toString(),
+        productId: (parsedJson['productId'] ?? '').toString(),
+        driverId: (parsedJson['driverId'] ?? '').toString(),
+        customerId: (parsedJson['CustomerId'] ?? parsedJson['customerId'] ?? '').toString(),
+        uname: parsedJson['uname'] ?? customerName,
+        reviewAttributes: parsedJson['reviewAttributes'] is Map
+            ? Map<String, dynamic>.from(parsedJson['reviewAttributes'])
+            : {},
+        createdAt: Timestamp.parse(parsedJson['createdAt']) ?? Timestamp.now(),
+        profile: parsedJson['profile'] ?? customer?['profilePictureUrl']?.toString() ?? '');
   }
 
   Map<String, dynamic> toJson() {

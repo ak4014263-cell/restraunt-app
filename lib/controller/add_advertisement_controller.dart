@@ -1,7 +1,7 @@
 import 'dart:developer';
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart' hide Constant;
+import 'package:restaurant/utils/timestamp.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -160,8 +160,11 @@ class AddAdvertisementController extends GetxController {
           urlVideo = advertisementModel.value.video ?? '';
         }
       }
+      final bool isEditing = advertisementModel.value.id != null && isCopy.value == false;
       AdvertisementModel model = AdvertisementModel();
-      model.id = uuId;
+      if (isEditing) {
+        model.id = advertisementModel.value.id;
+      }
       model.vendorId = Constant.userModel?.vendorID;
       model.title = advertisementTitleController.value.text.trim();
       model.description = descriptionController.value.text.trim();
@@ -203,7 +206,9 @@ class AddAdvertisementController extends GetxController {
       }
       model.updatedAt = Timestamp.now();
 
-      AdvertisementModel modeldata = await FireStoreUtils.firebaseCreateAdvertisement(model);
+      AdvertisementModel modeldata = isEditing
+          ? await FireStoreUtils.firebaseUpdateAdvertisement(model)
+          : await FireStoreUtils.firebaseCreateAdvertisement(model);
       if (modeldata.id != null) {
         profileImage.value = XFile('');
         coverImage.value = XFile('');

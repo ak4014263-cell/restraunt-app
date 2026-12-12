@@ -1,20 +1,14 @@
 import 'package:restaurant/app/auth_screen/login_screen.dart';
 import 'package:restaurant/app/auth_screen/signup_screen.dart';
-import 'package:restaurant/app/dash_board_screens/dash_board_screen.dart';
-import 'package:restaurant/app/dash_board_screens/app_not_access_screen.dart';
-import 'package:restaurant/app/subscription_plan_screen/subscription_plan_screen.dart';
 import 'package:restaurant/constant/constant.dart';
 import 'package:restaurant/constant/show_toast_dialog.dart';
 import 'package:restaurant/controller/otp_controller.dart';
 import 'package:restaurant/models/user_model.dart';
+import 'package:restaurant/services/auth_service_new.dart';
 import 'package:restaurant/themes/app_them_data.dart';
 import 'package:restaurant/themes/round_button_fill.dart';
 import 'package:restaurant/utils/dark_theme_provider.dart';
-import 'package:restaurant/utils/dynamic_traslator.dart';
-
-import 'package:restaurant/utils/fire_store_utils.dart';
-import 'package:restaurant/utils/notification_service.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:restaurant/utils/vendor_navigation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -116,32 +110,38 @@ class OtpScreen extends StatelessWidget {
                                 return;
                               }
 
-                              if (!await controller.verifyOtp(entered)) {
+                              ShowToastDialog.showLoader("Please wait");
+                              final ok = await controller.verifyOtp(entered);
+                              ShowToastDialog.closeLoader();
+
+                              if (!ok) {
                                 ShowToastDialog.showToast(
-                                    "Incorrect OTP. Please try again.");
+                                    controller.lastVerifyError.value ??
+                                        "Incorrect OTP. Please try again.");
                                 return;
                               }
 
-                              ShowToastDialog.showLoader("Please wait");
-
                               try {
-                                final existingUser =
-                                await FireStoreUtils.getUserByPhoneNumber(
-                                  countryCode: controller.countryCode.value,
-                                  phoneNumber: controller.phoneNumber.value,
-                                );
+                                final existingUser = controller.verifiedUser.value ??
+                                    await AuthServiceNew().getCurrentUser();
 
-                                ShowToastDialog.closeLoader();
-
-                                if (existingUser != null) {
-                                  ShowToastDialog.showToast(
-                                    "This WhatsApp number is already registered. Please login with your email and password.",
-                                  );
-                                  Get.offAll(const LoginScreen());
+                                if (!controller.isNewUser.value &&
+                                    existingUser != null) {
+                                  if (existingUser.active == true) {
+                                    Constant.userModel = existingUser;
+                                    VendorNavigation.goAfterAuth(existingUser);
+                                  } else {
+                                    await AuthServiceNew().logout();
+                                    ShowToastDialog.showToast(
+                                      "This user is disable please contact to administrator",
+                                    );
+                                    Get.offAll(const LoginScreen());
+                                  }
                                   return;
                                 }
 
                                 final UserModel userModel = UserModel()
+                                  ..id = existingUser?.id
                                   ..countryCode = controller.countryCode.value
                                   ..countryISOCode =
                                       controller.countryISOCode.value
@@ -153,7 +153,6 @@ class OtpScreen extends StatelessWidget {
                                   "type": "whatsapp",
                                 });
                               } catch (e) {
-                                ShowToastDialog.closeLoader();
                                 ShowToastDialog.showToast(e.toString());
                               }
                             },

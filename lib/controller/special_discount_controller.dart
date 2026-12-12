@@ -11,11 +11,10 @@ class SpecialDiscountController extends GetxController {
   RxList<SpecialDiscount> specialDiscount = <SpecialDiscount>[].obs;
 
   List<String> discountType = ['Dine-In Discount', 'Delivery Discount'].obs;
-  List<String> type = [Constant.currencyModel!.symbol!, '%'];
+  List<String> type = [Constant.currencyModel?.symbol ?? '\$', '%'];
 
   @override
   void onInit() {
-    // TODO: implement onInit
     getVendor();
     super.onInit();
   }
@@ -52,15 +51,24 @@ class SpecialDiscountController extends GetxController {
 
   Future<void> saveSpecialOffer() async {
     ShowToastDialog.showLoader("Please wait");
+    try {
+      if (Get.context != null) {
+        FocusScope.of(Get.context!).requestFocus(FocusNode());
+      }
+      vendorModel.value.specialDiscount = specialDiscount;
+      vendorModel.value.specialDiscountEnable = isSpecialSwitched.value;
 
-    FocusScope.of(Get.context!).requestFocus(FocusNode()); //remove focus
-    vendorModel.value.specialDiscount = specialDiscount;
-    vendorModel.value.specialDiscountEnable = isSpecialSwitched.value;
-
-    await FireStoreUtils.updateVendor(vendorModel.value).then((value) async {
-      ShowToastDialog.showToast("Special discount update successfully");
+      final updated = await FireStoreUtils.updateVendor(vendorModel.value);
+      if (updated != null) {
+        ShowToastDialog.showToast("Special discount update successfully");
+      } else {
+        ShowToastDialog.showToast("Failed to update special discount.");
+      }
+    } catch (e) {
+      ShowToastDialog.showToast("Failed to update special discount: $e");
+    } finally {
       ShowToastDialog.closeLoader();
-    });
+    }
   }
 
   void addValue(int index) {

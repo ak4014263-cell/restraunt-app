@@ -1,12 +1,13 @@
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart' hide Constant;
+import 'package:restaurant/services/api_config.dart';
+import 'package:restaurant/services/api_service.dart';
+import 'package:restaurant/utils/timestamp.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:restaurant/constant/collection_name.dart';
 import 'package:restaurant/constant/constant.dart';
 import 'package:restaurant/constant/show_toast_dialog.dart';
 import 'package:restaurant/models/payment_model/flutter_wave_model.dart';
@@ -43,7 +44,6 @@ class WalletController extends GetxController {
 
   @override
   void onInit() {
-    // TODO: implement onInit
     getWalletTransaction(false);
 
     super.onInit();
@@ -86,10 +86,10 @@ class WalletController extends GetxController {
         row.cells[0].value = element.note ?? '';
         row.cells[1].value = element.orderId == null ? '' : Constant.orderId(orderId: element.orderId.toString());
 
-        // ₹ symbol now SAFE ✅
+        // â‚¹ symbol now SAFE âœ…
         row.cells[2].value = Constant.amountShow(amount: element.amount.toString(), decimalDigits: 3);
 
-        row.cells[3].value = Constant.timestampToDateTime(element.date!);
+        row.cells[3].value = element.date != null ? Constant.timestampToDateTime(element.date!) : '';
       }
 
       grid.draw(
@@ -148,17 +148,18 @@ class WalletController extends GetxController {
             walletTransactionList.where((element) => element.paymentMethod == "tax").toList();
             for (var element in walletTransactionList) {
               if (element.orderId != null && element.orderId != '') {
+                final amount = double.tryParse(element.amount?.toString() ?? '') ?? 0.0;
                 if (element.paymentMethod == "tax") {
                   if (element.isTopup == false) {
-                    taxAmount.value -= double.parse(element.amount.toString());
+                    taxAmount.value -= amount;
                   } else {
-                    taxAmount.value += double.parse(element.amount.toString());
+                    taxAmount.value += amount;
                   }
                 } else {
                   if (element.isTopup == false) {
-                    orderAmount.value -= double.parse(element.amount.toString());
+                    orderAmount.value -= amount;
                   } else {
-                    orderAmount.value += double.parse(element.amount.toString());
+                    orderAmount.value += amount;
                   }
                 }
               }
@@ -177,17 +178,18 @@ class WalletController extends GetxController {
             walletTransactionList.where((element) => element.paymentMethod == "tax").toList();
             for (var element in walletTransactionList) {
               if (element.orderId != null && element.orderId != '') {
+                final amount = double.tryParse(element.amount?.toString() ?? '') ?? 0.0;
                 if (element.paymentMethod == "tax") {
                   if (element.isTopup == false) {
-                    taxAmount.value -= double.parse(element.amount.toString());
+                    taxAmount.value -= amount;
                   } else {
-                    taxAmount.value += double.parse(element.amount.toString());
+                    taxAmount.value += amount;
                   }
                 } else {
                   if (element.isTopup == false) {
-                    orderAmount.value -= double.parse(element.amount.toString());
+                    orderAmount.value -= amount;
                   } else {
-                    orderAmount.value += double.parse(element.amount.toString());
+                    orderAmount.value += amount;
                   }
                 }
               }
@@ -216,37 +218,26 @@ class WalletController extends GetxController {
   }
 
   Future<void> getPaymentMethod() async {
-    await FireStoreUtils.fireStore.collection(CollectionName.settings).doc("razorpaySettings").get().then((user) {
-      try {
-        razorPayModel.value = RazorPayModel.fromJson(user.data() ?? {});
-      } catch (e) {
-        debugPrint('FireStoreUtils.getUserByID failed to parse user object ${user.id}');
+    try {
+      final res = await ApiService().get(ApiConfig.settings, needsAuth: false);
+      if (ApiService().isSuccess(res)) {
+        final data = ApiService().parseResponse(res);
+        if (data['razorpaySettings'] is Map) {
+          razorPayModel.value = RazorPayModel.fromJson(Map<String, dynamic>.from(data['razorpaySettings']));
+        }
+        if (data['paypalSettings'] is Map) {
+          paypalDataModel.value = PayPalModel.fromJson(Map<String, dynamic>.from(data['paypalSettings']));
+        }
+        if (data['stripeSettings'] is Map) {
+          stripeSettingData.value = StripeModel.fromJson(Map<String, dynamic>.from(data['stripeSettings']));
+        }
+        if (data['flutterWave'] is Map) {
+          flutterWaveSettingData.value = FlutterWaveModel.fromJson(Map<String, dynamic>.from(data['flutterWave']));
+        }
       }
-    });
-
-    await FireStoreUtils.fireStore.collection(CollectionName.settings).doc("paypalSettings").get().then((paypalData) {
-      try {
-        paypalDataModel.value = PayPalModel.fromJson(paypalData.data() ?? {});
-      } catch (error) {
-        debugPrint(error.toString());
-      }
-    });
-
-    await FireStoreUtils.fireStore.collection(CollectionName.settings).doc("stripeSettings").get().then((paypalData) {
-      try {
-        stripeSettingData.value = StripeModel.fromJson(paypalData.data() ?? {});
-      } catch (error) {
-        debugPrint(error.toString());
-      }
-    });
-
-    await FireStoreUtils.fireStore.collection(CollectionName.settings).doc("flutterWave").get().then((paypalData) {
-      try {
-        flutterWaveSettingData.value = FlutterWaveModel.fromJson(paypalData.data() ?? {});
-      } catch (error) {
-        debugPrint(error.toString());
-      }
-    });
+    } catch (e) {
+      debugPrint(e.toString());
+    }
     if (Constant.userModel?.role == Constant.userRoleEmployee) {
       VendorModel? vendorModel = await FireStoreUtils.getVendorById(Constant.userModel!.vendorID!);
       userId.value = vendorModel?.author ?? '';

@@ -22,7 +22,6 @@ class DineInCreateController extends GetxController {
 
   @override
   void onInit() {
-    // TODO: implement onInit
     getData();
     super.onInit();
   }
@@ -37,7 +36,7 @@ class DineInCreateController extends GetxController {
           if (vendorModel.value.openDineTime != null && vendorModel.value.openDineTime!.isNotEmpty) {
             startDateController.value.text = vendorModel.value.openDineTime.toString();
           }
-          if (vendorModel.value.openDineTime != null && vendorModel.value.closeDineTime!.isNotEmpty) {
+          if (vendorModel.value.closeDineTime != null && vendorModel.value.closeDineTime!.isNotEmpty) {
             endDateDateController.value.text = vendorModel.value.closeDineTime.toString();
           }
 
@@ -52,29 +51,35 @@ class DineInCreateController extends GetxController {
 
   Future<void> saveDetails() async {
     ShowToastDialog.showLoader("Please wait..");
-
-    for (int i = 0; i < images.length; i++) {
-      if (images[i].runtimeType == XFile) {
-        String url = await Constant.uploadUserImageToFireStorage(
-          File(images[i].path),
-          "menu/${const Uuid().v4()}",
-          File(images[i].path).path.split('/').last,
-        );
-        images.removeAt(i);
-        images.insert(i, url);
+    try {
+      for (int i = 0; i < images.length; i++) {
+        if (images[i] is XFile) {
+          String url = await Constant.uploadUserImageToFireStorage(
+            File(images[i].path),
+            "menu/${const Uuid().v4()}",
+            File(images[i].path).path.split('/').last,
+          );
+          images.removeAt(i);
+          images.insert(i, url);
+        }
       }
-    }
 
-    vendorModel.value.restaurantCost = priceController.value.text;
-    vendorModel.value.enabledDiveInFuture = active.value;
-    vendorModel.value.openDineTime = startDateController.value.text;
-    vendorModel.value.closeDineTime = endDateDateController.value.text;
-    vendorModel.value.restaurantMenuPhotos = images;
-    await FireStoreUtils.updateVendor(vendorModel.value).then(
-      (value) {
+      vendorModel.value.restaurantCost = priceController.value.text;
+      vendorModel.value.enabledDiveInFuture = active.value;
+      vendorModel.value.openDineTime = startDateController.value.text;
+      vendorModel.value.closeDineTime = endDateDateController.value.text;
+      vendorModel.value.restaurantMenuPhotos = List.from(images);
+      final updated = await FireStoreUtils.updateVendor(vendorModel.value);
+      if (updated != null) {
         ShowToastDialog.showToast("Dine In Details save");
-      },
-    );
+      } else {
+        ShowToastDialog.showToast("Failed to save Dine In details.");
+      }
+    } catch (e) {
+      ShowToastDialog.showToast("Failed to save Dine In details: $e");
+    } finally {
+      ShowToastDialog.closeLoader();
+    }
   }
 
   final ImagePicker _imagePicker = ImagePicker();

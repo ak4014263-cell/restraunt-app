@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart' hide Constant;
+import 'package:restaurant/utils/timestamp.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -22,7 +22,6 @@ class AddEditCouponController extends GetxController {
 
   @override
   void onInit() {
-    // TODO: implement onInit
     getArgument();
     super.onInit();
   }
@@ -71,7 +70,6 @@ class AddEditCouponController extends GetxController {
         }
       }
 
-      couponModel.value.id = couponModel.value.id ?? Constant.getUuid();
       couponModel.value.code = couponCodeController.value.text.trim();
       couponModel.value.discount = priceController.value.text.trim();
       couponModel.value.discountType = selectCouponType.value;

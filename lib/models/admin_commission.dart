@@ -6,7 +6,7 @@ class AdminCommission {
   AdminCommission({this.amount, this.isEnabled, this.commissionType});
 
   AdminCommission.fromJson(Map<String, dynamic> json) {
-    amount = json['fix_commission'].toString();
+    amount = (json['fix_commission'] ?? json['amount'] ?? 0).toString();
     isEnabled = json['isEnabled'];
     commissionType = json['commissionType'];
   }

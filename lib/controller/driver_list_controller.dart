@@ -5,7 +5,6 @@ import 'package:restaurant/utils/fire_store_utils.dart';
 class DriverListController extends GetxController {
   @override
   void onInit() {
-    // TODO: implement onInit
     getAllDriverList();
     super.onInit();
   }

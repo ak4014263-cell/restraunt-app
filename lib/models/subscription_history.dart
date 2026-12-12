@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:restaurant/utils/timestamp.dart';
 import 'package:restaurant/models/subscription_plan_model.dart';
 
 class SubscriptionHistoryModel {
@@ -19,13 +19,14 @@ class SubscriptionHistoryModel {
   });
 
   factory SubscriptionHistoryModel.fromJson(Map<String, dynamic> json) {
+    final rawPlan = json['subscription_plan'] ?? json['planSnapshot'];
     return SubscriptionHistoryModel(
-      id: json['id'],
-      userId: json['user_id'],
-      expiryDate: json['expiry_date'],
-      createdAt: json['createdAt'],
-      subscriptionPlan: json['subscription_plan'] != null ? SubscriptionPlanModel.fromJson(json['subscription_plan']) : null,
-      paymentType: json['payment_type'],
+      id: json['id']?.toString(),
+      userId: (json['user_id'] ?? json['userId'])?.toString(),
+      expiryDate: Timestamp.parse(json['expiry_date'] ?? json['expiresAt']),
+      createdAt: Timestamp.parse(json['createdAt']),
+      subscriptionPlan: rawPlan is Map ? SubscriptionPlanModel.fromJson(Map<String, dynamic>.from(rawPlan)) : null,
+      paymentType: (json['payment_type'] ?? json['paymentType'])?.toString(),
     );
   }
 

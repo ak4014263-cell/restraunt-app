@@ -9,7 +9,6 @@ import 'package:restaurant/utils/fire_store_utils.dart';
 class ProductListController extends GetxController {
   @override
   void onInit() {
-    // TODO: implement onInit
     getUserProfile();
     super.onInit();
   }

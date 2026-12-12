@@ -43,9 +43,6 @@ class AddEditRoleController extends GetxController {
       ShowToastDialog.showToast("Please assign at least one permission.");
     } else {
       ShowToastDialog.showLoader("Please wait");
-      if (employeeRoleModel.value.id == null) {
-        employeeRoleModel.value.id = Constant.getUuid();
-      }
       employeeRoleModel.value.title = nameController.value.text.trim();
       employeeRoleModel.value.isEnable = isActive.value;
       employeeRoleModel.value.permissions = permissionList;

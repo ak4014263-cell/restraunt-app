@@ -10,7 +10,6 @@ import 'package:restaurant/controller/special_discount_controller.dart';
 import 'package:restaurant/themes/app_them_data.dart';
 import 'package:restaurant/themes/round_button_fill.dart';
 import 'package:restaurant/utils/dark_theme_provider.dart';
-import 'package:restaurant/utils/dynamic_traslator.dart';
 import 'package:restaurant/utils/translation_notifier.dart';
 
 import 'package:restaurant/widget/my_separator.dart';
@@ -120,8 +119,10 @@ class SpecialDiscountScreen extends StatelessWidget {
                                                   splashColor: Colors.transparent,
                                                   onTap: () async {
                                                     TimeOfDay? startTime = await _selectTime(context);
-                                                    controller.specialDiscount[index].timeslot![indexTimeSlot].from =
-                                                        DateFormat('HH:mm').format(DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day, startTime!.hour, startTime.minute));
+                                                    if (startTime != null) {
+                                                      controller.specialDiscount[index].timeslot![indexTimeSlot].from =
+                                                          DateFormat('HH:mm').format(DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day, startTime.hour, startTime.minute));
+                                                    }
                                                   },
                                                   child: Container(
                                                     decoration: ShapeDecoration(
@@ -161,8 +162,19 @@ class SpecialDiscountScreen extends StatelessWidget {
                                                     TimeOfDay? endTimeOfDay = await _selectTime(context);
 
                                                     if (endTimeOfDay != null) {
+                                                      final fromStr = controller.specialDiscount[index].timeslot?[indexTimeSlot].from ?? '';
+                                                      if (fromStr.isEmpty) {
+                                                        ShowToastDialog.showToast("Please select Start Time first");
+                                                        return;
+                                                      }
+                                                      DateTime time;
+                                                      try {
+                                                        time = DateFormat("HH:mm").parse(fromStr);
+                                                      } catch (_) {
+                                                        ShowToastDialog.showToast("Please select Valid Time");
+                                                        return;
+                                                      }
                                                       DateTime endTime = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day, endTimeOfDay.hour, endTimeOfDay.minute);
-                                                      DateTime time = DateFormat("HH:mm").parse(controller.specialDiscount[index].timeslot![indexTimeSlot].from.toString());
                                                       DateTime startTime = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day, time.hour, time.minute);
 
                                                       if (startTime.isAfter(endTime)) {

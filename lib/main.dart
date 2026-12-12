@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:country_code_picker/country_code_picker.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:restaurant/app/splash_screen.dart';
@@ -12,26 +13,23 @@ import 'package:restaurant/models/language_model.dart';
 import 'package:restaurant/service/audio_player_service.dart';
 import 'package:restaurant/service/localization_service.dart';
 import 'package:restaurant/services/settings_api.dart';
+import 'package:restaurant/services/socket_service.dart';
 import 'package:restaurant/themes/safe_bottom_app_builder.dart';
 import 'package:restaurant/themes/styles.dart';
 import 'package:restaurant/utils/dark_theme_provider.dart';
-import 'package:restaurant/utils/dynamic_traslator.dart';
-import 'package:restaurant/utils/fire_store_utils.dart';
 import 'package:restaurant/utils/notification_service.dart';
 import 'package:restaurant/utils/preferences.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  FirebaseApp firebaseApp = await Firebase.initializeApp(
+  try {
+    await dotenv.load(fileName: ".env");
+  } catch (_) {}
+  await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
   FirebaseMessaging.onBackgroundMessage(firebaseMessageBackgroundHandle);
-  if (currentEnv == FirebaseEnv.defaultDb) {
-    FireStoreUtils.instance.init(firebaseApp);
-  } else {
-    FireStoreUtils.instance.init(firebaseApp, databaseId: 'staging');
-  }
 
   await Preferences.initPref();
   SettingsApi.prefetch();
@@ -69,6 +67,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.paused) {
       AudioPlayerService.initAudio();
+    }
+    if (state == AppLifecycleState.resumed) {
+      // A backgrounded app's socket is usually dead; reconnect so new orders keep arriving live.
+      SocketService().ensureConnected();
     }
     getCurrentAppTheme();
   }

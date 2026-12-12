@@ -1,14 +1,14 @@
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart' hide Constant;
 import 'package:restaurant/app/auth_screen/login_screen.dart';
 import 'package:restaurant/constant/constant.dart';
 import 'package:restaurant/constant/show_toast_dialog.dart';
 import 'package:restaurant/models/user_model.dart';
+import 'package:restaurant/services/auth_service_new.dart';
 import 'package:restaurant/utils/fire_store_utils.dart';
 import 'package:restaurant/utils/notification_service.dart';
+import 'package:restaurant/utils/timestamp.dart';
 import 'package:restaurant/utils/vendor_navigation.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -31,7 +31,6 @@ class SignupController extends GetxController {
 
   @override
   void onInit() {
-    // TODO: implement onInit
     getArgument();
     super.onInit();
   }
@@ -89,46 +88,40 @@ class SignupController extends GetxController {
       );
     } else {
       try {
-        final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        final registeredUser = await AuthServiceNew().registerWithEmail(
           email: emailEditingController.value.text.trim().toLowerCase(),
           password: passwordEditingController.value.text.trim(),
+          firstName: firstNameEditingController.value.text.toString(),
+          lastName: lastNameEditingController.value.text.toString(),
+          phoneNumber: phoneNUmberEditingController.value.text.toString(),
+          countryCode: countryCodeEditingController.value.text,
         );
-        if (credential.user != null) {
-          userModel.value.id = credential.user!.uid;
-          userModel.value.firstName = firstNameEditingController.value.text.toString();
-          userModel.value.lastName = lastNameEditingController.value.text.toString();
-          userModel.value.email = emailEditingController.value.text.trim().toLowerCase();
-          userModel.value.phoneNumber = phoneNUmberEditingController.value.text.toString();
-          userModel.value.role = Constant.userRoleVendor;
-          userModel.value.fcmToken = await NotificationService.getToken();
-          userModel.value.active = Constant.autoApproveRestaurant == true ? true : false;
-          userModel.value.isDocumentVerify = Constant.isRestaurantVerification == true ? false : true;
-          userModel.value.countryCode = countryCodeEditingController.value.text;
-          userModel.value.countryISOCode = countryISOCodeEditingController.value.text;
-          userModel.value.appIdentifier = Platform.isAndroid ? 'android' : 'ios';
-          userModel.value.createdAt = Timestamp.now();
-          userModel.value.provider = type.value == "whatsapp" ? 'whatsapp' : 'email';
-          userModel.value.isAutoVerify = Constant.isRestaurantVerification == true ? false : true;
+        userModel.value.id = registeredUser.id;
+        userModel.value.firstName = firstNameEditingController.value.text.toString();
+        userModel.value.lastName = lastNameEditingController.value.text.toString();
+        userModel.value.email = emailEditingController.value.text.trim().toLowerCase();
+        userModel.value.phoneNumber = phoneNUmberEditingController.value.text.toString();
+        userModel.value.role = Constant.userRoleVendor;
+        userModel.value.fcmToken = await NotificationService.getToken();
+        userModel.value.active = Constant.autoApproveRestaurant == true ? true : false;
+        userModel.value.isDocumentVerify = Constant.isRestaurantVerification == true ? false : true;
+        userModel.value.countryCode = countryCodeEditingController.value.text;
+        userModel.value.countryISOCode = countryISOCodeEditingController.value.text;
+        userModel.value.appIdentifier = Platform.isAndroid ? 'android' : 'ios';
+        userModel.value.createdAt = Timestamp.now();
+        userModel.value.provider = type.value == "whatsapp" ? 'whatsapp' : 'email';
+        userModel.value.isAutoVerify = Constant.isRestaurantVerification == true ? false : true;
 
-          await FireStoreUtils.updateUser(userModel.value).then(
-            (value) async {
-              if (Constant.autoApproveRestaurant == true) {
-                VendorNavigation.goAfterAuth(userModel.value);
-              } else {
-                ShowToastDialog.showToast("Thank you for sign up, your application is under approval so please wait till that approve.");
-                Get.offAll(const LoginScreen());
-              }
-            },
-          );
-        }
-      } on FirebaseAuthException catch (e) {
-        if (e.code == 'weak-password') {
-          ShowToastDialog.showToast("The password provided is too weak.");
-        } else if (e.code == 'email-already-in-use') {
-          ShowToastDialog.showToast("The account already exists for that email.");
-        } else if (e.code == 'invalid-email') {
-          ShowToastDialog.showToast("Enter email is Invalid");
-        }
+        await FireStoreUtils.updateUser(userModel.value).then(
+          (value) async {
+            if (Constant.autoApproveRestaurant == true) {
+              VendorNavigation.goAfterAuth(userModel.value);
+            } else {
+              ShowToastDialog.showToast("Thank you for sign up, your application is under approval so please wait till that approve.");
+              Get.offAll(const LoginScreen());
+            }
+          },
+        );
       } catch (e) {
         ShowToastDialog.showToast(e.toString());
       }

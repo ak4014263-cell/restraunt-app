@@ -7,7 +7,6 @@ class RoleController extends GetxController {
 
   @override
   void onInit() {
-    // TODO: implement onInit
     getAllEmployeeRoles();
     super.onInit();
   }

@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:restaurant/utils/timestamp.dart';
 
 class WithdrawalModel {
   String? amount;
@@ -16,11 +16,11 @@ class WithdrawalModel {
     amount = json['amount'] == null ? "0.0" : json['amount'].toString();
     adminNote = json['adminNote'];
     note = json['note'];
-    id = json['id'];
-    paidDate = json['paidDate'];
-    paymentStatus = json['paymentStatus'];
-    vendorID = json['vendorID'];
-    withdrawMethod = json['withdrawMethod'];
+    id = json['id']?.toString();
+    paidDate = Timestamp.parse(json['paidDate'] ?? json['paidAt'] ?? json['createdAt']);
+    paymentStatus = (json['paymentStatus'] ?? json['status'])?.toString();
+    vendorID = (json['vendorID'] ?? json['vendorId'])?.toString();
+    withdrawMethod = json['withdrawMethod']?.toString();
   }
 
   Map<String, dynamic> toJson() {

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:restaurant/app/chat_screens/chat_screen.dart';
-import 'package:restaurant/constant/collection_name.dart';
 import 'package:restaurant/constant/constant.dart';
 import 'package:restaurant/constant/show_toast_dialog.dart';
 import 'package:restaurant/models/advertisement_model.dart';
@@ -14,8 +13,6 @@ import 'package:restaurant/utils/dark_theme_provider.dart';
 
 import 'package:restaurant/utils/fire_store_utils.dart';
 import 'package:restaurant/utils/network_image_widget.dart';
-import 'package:restaurant/widget/firebase_pagination/src/firestore_pagination.dart';
-import 'package:restaurant/widget/firebase_pagination/src/models/view_type.dart';
 import 'package:restaurant/widget/translated_text.dart';
 
 class AdminInboxScreen extends StatelessWidget {
@@ -39,16 +36,22 @@ class AdminInboxScreen extends StatelessWidget {
           ),
         ),
       ),
-      body: FirestorePagination(
-        query: FireStoreUtils.fireStore
-            .collection(CollectionName.chat)
-            .where("sender_receiver_id", arrayContains: FireStoreUtils.getCurrentUid())
-            .where("chatType", isEqualTo: 'admin')
-            .orderBy('createdAt', descending: true),
-        physics: const BouncingScrollPhysics(),
-        itemBuilder: (context, documentSnapshots, index) {
-          final data = documentSnapshots[index].data() as Map<String, dynamic>?;
-          InboxModel inboxModel = InboxModel.fromJson(data!);
+      body: FutureBuilder<List<InboxModel>>(
+        future: FireStoreUtils.getChatThreads(chatType: 'admin'),
+        builder: (context, threadSnapshot) {
+          if (threadSnapshot.connectionState == ConnectionState.waiting) {
+            return Constant.loader();
+          }
+          final threads = threadSnapshot.data ?? [];
+          if (threads.isEmpty) {
+            return Constant.showEmptyView(message: "No conversion found");
+          }
+          return ListView.builder(
+            shrinkWrap: true,
+            physics: const BouncingScrollPhysics(),
+            itemCount: threads.length,
+            itemBuilder: (context, index) {
+              InboxModel inboxModel = threads[index];
           return InkWell(
             splashColor: Colors.transparent,
             onTap: () async {
@@ -209,14 +212,8 @@ class AdminInboxScreen extends StatelessWidget {
             ),
           );
         },
-        shrinkWrap: true,
-        onEmpty: Constant.showEmptyView(message: "No conversion found"),
-
-        //Change types customerId
-        initialLoader: Constant.loader(),
-        // to fetch real-time data
-        isLive: true,
-        viewType: ViewType.list,
+      );
+        },
       ),
     );
   }

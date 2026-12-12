@@ -1,13 +1,11 @@
-import 'dart:io';
-import 'package:cloud_firestore/cloud_firestore.dart' hide Constant;
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:restaurant/constant/constant.dart';
 import 'package:restaurant/constant/show_toast_dialog.dart';
 import 'package:restaurant/models/employee_role_model.dart';
 import 'package:restaurant/models/user_model.dart';
+import 'package:restaurant/services/api_config.dart';
+import 'package:restaurant/services/api_service.dart';
 import 'package:restaurant/utils/fire_store_utils.dart';
 
 class AddEmployeeController extends GetxController {
@@ -69,72 +67,44 @@ class AddEmployeeController extends GetxController {
   }
 
   Rx<UserModel> employeeModel = UserModel().obs;
-  Future<Null> signUp() async {
+  Future<void> signUp() async {
     ShowToastDialog.showLoader("Please wait");
 
     try {
-      if (employeeModel.value.id != null && employeeModel.value.id != '') {
-        employeeModel.value.firstName = firstNameEditingController.value.text.trim();
-        employeeModel.value.lastName = lastNameEditingController.value.text.trim();
-        employeeModel.value.employeePermissionId = selectEmployeeRole.value.id;
-        employeeModel.value.email = emailEditingController.value.text.trim().toLowerCase();
-        employeeModel.value.phoneNumber = phoneNUmberEditingController.value.text.trim();
-        employeeModel.value.countryCode = countryCodeEditingController.value.text.trim();
-        employeeModel.value.countryISOCode = countryISOCodeEditingController.value.text.trim();
+      final api = ApiService();
+      final isEdit = (employeeModel.value.id ?? '').isNotEmpty;
+      final firstName = firstNameEditingController.value.text.trim();
+      final lastName = lastNameEditingController.value.text.trim();
+      final roleId = selectEmployeeRole.value.id ?? '';
+      final password = passwordEditingController.value.text.trim();
+
+      final response = isEdit
+          ? await api.patch(
+              '${ApiConfig.vendorStaffEmployees}/${employeeModel.value.id}',
+              {
+                'firstName': firstName,
+                'lastName': lastName,
+                if (roleId.isNotEmpty) 'employeeRoleId': roleId,
+                if (password.isNotEmpty) 'password': password,
+              },
+            )
+          : await api.post(
+              ApiConfig.vendorStaffEmployees,
+              {
+                'firstName': firstName,
+                'lastName': lastName,
+                'email': emailEditingController.value.text.trim().toLowerCase(),
+                'password': password,
+                'phoneNumber': phoneNUmberEditingController.value.text.trim(),
+                'employeeRoleId': roleId,
+              },
+            );
+
+      if (api.isSuccess(response)) {
+        Get.back(result: true);
+        ShowToastDialog.showToast("Employee details saved successfully!");
       } else {
-        FirebaseApp secondaryApp = await Firebase.initializeApp(
-          name: 'SecondaryApp',
-          options: Firebase.app().options,
-        );
-
-        FirebaseAuth secondaryAuth = FirebaseAuth.instanceFor(app: secondaryApp);
-
-        final credential = await secondaryAuth.createUserWithEmailAndPassword(
-          email: emailEditingController.value.text.trim().toLowerCase(),
-          password: passwordEditingController.value.text.trim(),
-        );
-
-        if (credential.user != null) {
-          employeeModel.value.firstName = firstNameEditingController.value.text.trim();
-          employeeModel.value.lastName = lastNameEditingController.value.text.trim();
-          employeeModel.value.employeePermissionId = selectEmployeeRole.value.id;
-          employeeModel.value.email = emailEditingController.value.text.trim().toLowerCase();
-          employeeModel.value.phoneNumber = phoneNUmberEditingController.value.text.trim();
-          employeeModel.value.role = Constant.userRoleEmployee;
-          employeeModel.value.fcmToken = '';
-          employeeModel.value.active = true;
-          employeeModel.value.isDocumentVerify = true;
-          employeeModel.value.countryCode = countryCodeEditingController.value.text.trim();
-          employeeModel.value.countryISOCode = countryISOCodeEditingController.value.text.trim();
-          employeeModel.value.createdAt = Timestamp.now();
-          employeeModel.value.appIdentifier = Platform.isAndroid ? 'android' : 'ios';
-          employeeModel.value.provider = 'email';
-          employeeModel.value.vendorID = Constant.userModel?.vendorID;
-          employeeModel.value.id = credential.user?.uid;
-          employeeModel.value.isAutoVerify = Constant.userModel?.isAutoVerify;
-        } else {
-          ShowToastDialog.showToast("Something went to wrong");
-          return null;
-        }
-        await secondaryApp.delete();
-      }
-      await FireStoreUtils.updateUser(employeeModel.value).then(
-        (value) async {
-          if (value == true) {
-            Get.back(result: true);
-            ShowToastDialog.showToast("Employee details saved successfully!");
-          } else {
-            ShowToastDialog.showToast("Something went to wrong");
-          }
-        },
-      );
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'weak-password') {
-        ShowToastDialog.showToast("The password provided is too weak.");
-      } else if (e.code == 'email-already-in-use') {
-        ShowToastDialog.showToast("The account already exists for that email.");
-      } else if (e.code == 'invalid-email') {
-        ShowToastDialog.showToast("Enter email is Invalid");
+        ShowToastDialog.showToast(api.getErrorMessage(response));
       }
     } catch (e) {
       ShowToastDialog.showToast(e.toString());

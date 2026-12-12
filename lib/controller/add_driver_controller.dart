@@ -1,13 +1,11 @@
-import 'dart:io';
-import 'package:cloud_firestore/cloud_firestore.dart' hide Constant;
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:restaurant/constant/constant.dart';
 import 'package:restaurant/constant/show_toast_dialog.dart';
 import 'package:restaurant/models/user_model.dart';
 import 'package:restaurant/models/vendor_model.dart';
+import 'package:restaurant/services/api_config.dart';
+import 'package:restaurant/services/api_service.dart';
 import 'package:restaurant/utils/fire_store_utils.dart';
 
 class AddDriverController extends GetxController {
@@ -60,67 +58,38 @@ class AddDriverController extends GetxController {
     ShowToastDialog.showLoader("Please wait");
 
     try {
-      if (driverModel.value.id != null && driverModel.value.id != '') {
-        driverModel.value.firstName = firstNameEditingController.value.text.trim();
-        driverModel.value.lastName = lastNameEditingController.value.text.trim();
-        driverModel.value.email = emailEditingController.value.text.trim().toLowerCase();
-        driverModel.value.phoneNumber = phoneNUmberEditingController.value.text.trim();
-        driverModel.value.countryCode = countryCodeEditingController.value.text.trim();
-        driverModel.value.countryISOCode = countryISOCodeEditingController.value.text.trim();
-        driverModel.value.zoneId = vendorModel.value.id;
-        driverModel.value.isAutoVerify = Constant.userModel?.isAutoVerify;
-      } else {
-        FirebaseApp secondaryApp = await Firebase.initializeApp(
-          name: 'SecondaryApp',
-          options: Firebase.app().options,
-        );
+      final api = ApiService();
+      final isEdit = driverModel.value.id != null && driverModel.value.id!.isNotEmpty;
+      final password = passwordEditingController.value.text.trim();
+      final response = isEdit
+          ? await api.patch(
+              '${ApiConfig.vendorStaffEmployees}/${driverModel.value.id}',
+              {
+                'firstName': firstNameEditingController.value.text.trim(),
+                'lastName': lastNameEditingController.value.text.trim(),
+                if (password.isNotEmpty) 'password': password,
+              },
+            )
+          : await api.post(
+              ApiConfig.vendorStaffDrivers,
+              {
+                'firstName': firstNameEditingController.value.text.trim(),
+                'lastName': lastNameEditingController.value.text.trim(),
+                'email': emailEditingController.value.text.trim().toLowerCase(),
+                'phoneNumber': phoneNUmberEditingController.value.text.trim(),
+                'password': password,
+              },
+            );
 
-        FirebaseAuth secondaryAuth = FirebaseAuth.instanceFor(app: secondaryApp);
-        final credential = await secondaryAuth.createUserWithEmailAndPassword(
-          email: emailEditingController.value.text.trim().toLowerCase(),
-          password: passwordEditingController.value.text.trim(),
-        );
-        if (credential.user != null) {
-          driverModel.value.firstName = firstNameEditingController.value.text.trim();
-          driverModel.value.lastName = lastNameEditingController.value.text.trim();
-          driverModel.value.email = emailEditingController.value.text.trim().toLowerCase();
-          driverModel.value.phoneNumber = phoneNUmberEditingController.value.text.trim();
-          driverModel.value.role = Constant.userRoleDriver;
-          driverModel.value.fcmToken = '';
-          driverModel.value.active = true;
-          driverModel.value.isDocumentVerify = true;
-          driverModel.value.countryCode = countryCodeEditingController.value.text.trim();
-          driverModel.value.countryISOCode = countryISOCodeEditingController.value.text.trim();
-          driverModel.value.createdAt = Timestamp.now();
-          driverModel.value.zoneId = vendorModel.value.id;
-          driverModel.value.appIdentifier = Platform.isAndroid ? 'android' : 'ios';
-          driverModel.value.provider = 'email';
-          driverModel.value.vendorID = Constant.userModel?.vendorID;
-          driverModel.value.id = credential.user!.uid;
-          driverModel.value.isAutoVerify = Constant.userModel?.isAutoVerify;
-        } else {
-          ShowToastDialog.showToast("Something went to wrong");
-          return null;
+      if (api.isSuccess(response)) {
+        final data = api.parseResponse(response);
+        if (data['id'] != null) {
+          driverModel.value = UserModel.fromJson(Map<String, dynamic>.from(data));
         }
-        await secondaryApp.delete();
-      }
-      await FireStoreUtils.updateUser(driverModel.value).then(
-        (value) async {
-          if (value == true) {
-            Get.back(result: true);
-            ShowToastDialog.showToast("Delivery man details saved successfully!");
-          } else {
-            ShowToastDialog.showToast("Something went to wrong");
-          }
-        },
-      );
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'weak-password') {
-        ShowToastDialog.showToast("The password provided is too weak.");
-      } else if (e.code == 'email-already-in-use') {
-        ShowToastDialog.showToast("The account already exists for that email.");
-      } else if (e.code == 'invalid-email') {
-        ShowToastDialog.showToast("Enter email is Invalid");
+        Get.back(result: true);
+        ShowToastDialog.showToast("Delivery man details saved successfully!");
+      } else {
+        ShowToastDialog.showToast(api.getErrorMessage(response));
       }
     } catch (e) {
       ShowToastDialog.showToast(e.toString());
