@@ -670,7 +670,7 @@ class OrderDetailsScreen extends StatelessWidget {
                             ),
                           ),
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 20),
+                            padding: const EdgeInsets.only(bottom: 12),
                             child: RoundedButtonFill(
                               title: "Commission Invoice from Tangzo (PDF)",
                               color: AppThemeData.secondary300,
@@ -678,6 +678,30 @@ class OrderDetailsScreen extends StatelessWidget {
                               height: 5,
                               onPress: () async {
                                 InvoiceDownload.share(controller.orderModel.value.id, kind: '/b2b');
+                              },
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: RoundedButtonFill(
+                              title: "Payout Advice / Settlement (PDF)",
+                              color: AppThemeData.primary300,
+                              textColor: AppThemeData.grey50,
+                              height: 5,
+                              onPress: () async {
+                                InvoiceDownload.share(controller.orderModel.value.id, kind: '/payout');
+                              },
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 20),
+                            child: RoundedButtonFill(
+                              title: "3-Page Compliance Packet (PDF)",
+                              color: AppThemeData.grey800,
+                              textColor: AppThemeData.grey50,
+                              height: 5,
+                              onPress: () async {
+                                InvoiceDownload.share(controller.orderModel.value.id, kind: '/packet');
                               },
                             ),
                           ),

@@ -22,7 +22,13 @@ class InvoiceDownload {
         return;
       }
       final dir = await getTemporaryDirectory();
-      final name = kind == '/b2b' ? 'commission-invoice' : (kind == '/driver' ? 'earnings-statement' : 'invoice');
+      final name = kind == '/b2b'
+          ? 'commission-invoice'
+          : (kind == '/payout'
+              ? 'payout-advice'
+              : (kind == '/packet'
+                  ? 'compliance-packet'
+                  : (kind == '/driver' ? 'earnings-statement' : 'invoice')));
       final file = File('${dir.path}/$name-$orderId.pdf');
       await file.writeAsBytes(res.bodyBytes, flush: true);
       await SharePlus.instance.share(
