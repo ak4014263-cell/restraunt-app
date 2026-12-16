@@ -132,9 +132,10 @@ class AddProductController extends GetxController {
     await FireStoreUtils.getVendorCategoryById().then((value) {
       if (value != null) {
         final categoryIds = vendorModel.value.categoryID ?? [];
-        if (categoryIds.isNotEmpty) {
-          vendorCategoryList.value = value.where((category) => categoryIds.contains(category.id)).toList();
-        }
+        final filtered = categoryIds.isNotEmpty
+            ? value.where((category) => categoryIds.contains(category.id)).toList()
+            : value;
+        vendorCategoryList.value = filtered.isNotEmpty ? filtered : value;
       }
     });
 

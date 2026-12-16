@@ -71,28 +71,33 @@ class DetailsUploadController extends GetxController {
   }
 
   Future<void> uploadDocument() async {
-    String frontImageFileName = File(frontImage.value).path.split('/').last;
-    String backImageFileName = File(backImage.value).path.split('/').last;
+    try {
+      String frontImageFileName = File(frontImage.value).path.split('/').last;
+      String backImageFileName = File(backImage.value).path.split('/').last;
 
-    if (frontImage.value.isNotEmpty && Constant().hasValidUrl(frontImage.value) == false) {
-      frontImage.value = await Constant.uploadUserImageToFireStorage(File(frontImage.value), "driverDocument/${FireStoreUtils.getCurrentUid()}", frontImageFileName);
-    }
-
-    if (backImage.value.isNotEmpty && Constant().hasValidUrl(backImage.value) == false) {
-      backImage.value = await Constant.uploadUserImageToFireStorage(File(backImage.value), "driverDocument/${FireStoreUtils.getCurrentUid()}", backImageFileName);
-    }
-    documents.value.frontImage = frontImage.value;
-    documents.value.backImage = backImage.value;
-    documents.value.documentId = documentModel.value.id;
-    documents.value.status = "uploaded";
-
-    await FireStoreUtils.uploadDriverDocument(documents.value).then((value) {
-      if (value) {
-        ShowToastDialog.closeLoader();
-        ShowToastDialog.showToast("Document upload successfully");
-
-        Get.back(result: true);
+      if (frontImage.value.isNotEmpty && Constant().hasValidUrl(frontImage.value) == false) {
+        frontImage.value = await Constant.uploadUserImageToFireStorage(File(frontImage.value), "driverDocument/${FireStoreUtils.getCurrentUid()}", frontImageFileName);
       }
-    });
+
+      if (backImage.value.isNotEmpty && Constant().hasValidUrl(backImage.value) == false) {
+        backImage.value = await Constant.uploadUserImageToFireStorage(File(backImage.value), "driverDocument/${FireStoreUtils.getCurrentUid()}", backImageFileName);
+      }
+      documents.value.frontImage = frontImage.value;
+      documents.value.backImage = backImage.value;
+      documents.value.documentId = documentModel.value.id;
+      documents.value.status = "uploaded";
+
+      final ok = await FireStoreUtils.uploadDriverDocument(documents.value);
+      ShowToastDialog.closeLoader();
+      if (ok) {
+        ShowToastDialog.showToast("Document upload successfully");
+        Get.back(result: true);
+      } else {
+        ShowToastDialog.showToast("Failed to upload document. Please try again.");
+      }
+    } catch (e) {
+      ShowToastDialog.closeLoader();
+      ShowToastDialog.showToast("Failed to upload document. Please try again.");
+    }
   }
 }

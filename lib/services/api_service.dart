@@ -174,7 +174,7 @@ class ApiService {
     return response;
   }
 
-  Future<http.Response> uploadFile(File file) async {
+  Future<http.Response> uploadFile(File file, {bool retryOn401 = true}) async {
     final token = await _getAccessToken();
 
     final request = http.MultipartRequest(
@@ -188,13 +188,13 @@ class ApiService {
 
     request.files.add(await http.MultipartFile.fromPath('file', file.path));
 
-    final streamedResponse = await request.send();
-    final response = await http.Response.fromStream(streamedResponse);
+    final streamedResponse = await request.send().timeout(const Duration(seconds: 60));
+    final response = await http.Response.fromStream(streamedResponse).timeout(const Duration(seconds: 60));
 
-    if (response.statusCode == 401) {
+    if (response.statusCode == 401 && retryOn401) {
       final newToken = await _refreshAccessToken();
       if (newToken != null) {
-        return await uploadFile(file);
+        return await uploadFile(file, retryOn401: false);
       }
     }
 

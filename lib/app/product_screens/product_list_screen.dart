@@ -281,10 +281,13 @@ class ProductListScreen extends StatelessWidget {
 
                                     bool isDisplayItemAlert = false;
                                     if ((Constant.isSubscriptionModelApplied == true || Constant.adminCommission?.isEnabled == true)) {
-                                      if (controller.vendorModel.value.subscriptionPlan?.itemLimit == '-1') {
+                                      final plan = controller.vendorModel.value.subscriptionPlan ?? controller.userModel.value.subscriptionPlan;
+                                      final rawLimit = plan?.itemLimit?.toString().trim() ?? '';
+                                      final parsedLimit = int.tryParse(rawLimit);
+                                      if (rawLimit.isEmpty || rawLimit == '-1' || parsedLimit == null || parsedLimit < 0) {
                                         isDisplayItemAlert = false;
                                       } else {
-                                        isDisplayItemAlert = (index < int.parse(controller.vendorModel.value.subscriptionPlan?.itemLimit ?? '0') == true) ? false : true;
+                                        isDisplayItemAlert = index >= parsedLimit;
                                       }
                                     }
 

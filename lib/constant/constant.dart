@@ -2,9 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
-import 'package:http/http.dart' as http;
-import 'package:http_parser/http_parser.dart';
-import 'package:mime/mime.dart';
 import 'package:restaurant/constant/show_toast_dialog.dart';
 import 'package:restaurant/services/api_service.dart';
 import 'package:restaurant/models/admin_commission.dart';
@@ -18,7 +15,6 @@ import 'package:restaurant/models/permission_model.dart';
 import 'package:restaurant/models/tax_model.dart';
 import 'package:restaurant/models/user_model.dart';
 import 'package:restaurant/models/zone_model.dart';
-import 'package:restaurant/services/api_config.dart';
 import 'package:restaurant/themes/app_them_data.dart';
 
 import 'package:restaurant/utils/preferences.dart';
@@ -380,23 +376,7 @@ class Constant {
   }
 
   static Future<String> uploadUserImageToFireStorage(File image, String filePath, String fileName) async {
-    final token = Preferences.getString(Preferences.accessToken);
-    final request = http.MultipartRequest(
-      'POST',
-      Uri.parse('${ApiConfig.baseUrl}${ApiConfig.upload}'),
-    );
-    if (token.isNotEmpty) {
-      request.headers['Authorization'] = 'Bearer $token';
-    }
-    final mimeType = lookupMimeType(image.path) ?? 'image/jpeg';
-    request.files.add(await http.MultipartFile.fromPath(
-      'file',
-      image.path,
-      filename: fileName,
-      contentType: MediaType.parse(mimeType),
-    ));
-    final streamedResponse = await request.send();
-    final response = await http.Response.fromStream(streamedResponse);
+    final response = await ApiService().uploadFile(image);
     if (response.statusCode >= 200 && response.statusCode < 300) {
       final data = jsonDecode(response.body);
       return data['url']?.toString() ?? '';
