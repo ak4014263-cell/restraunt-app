@@ -18,7 +18,8 @@ import 'package:restaurant/utils/vendor_navigation.dart';
 class SplashController extends GetxController {
   @override
   void onInit() {
-    Timer(const Duration(seconds: 1), () => redirectScreen());
+    // Remove artificial delay - redirect immediately
+    redirectScreen();
     super.onInit();
   }
 
