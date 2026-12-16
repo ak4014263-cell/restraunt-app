@@ -133,7 +133,7 @@ jobs:
           ls -lh build/ipa/
       
       - name: Upload IPA Artifact
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: tangzo-restaurant-ios-v1.10.0-build35
           path: ios/build/ipa/*.ipa
