@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:restaurant/controller/dash_board_controller.dart';
 import 'package:restaurant/constant/constant.dart';
 import 'package:restaurant/constant/show_toast_dialog.dart';
 import 'package:restaurant/models/payment_model/flutter_wave_model.dart';
@@ -219,6 +220,13 @@ class WalletController extends GetxController {
           }
           userModel.value = value;
           Constant.userModel = value;
+          if (Get.isRegistered<DashBoardController>()) {
+            final dash = Get.find<DashBoardController>();
+            if (dash.venderModel.value != null && value.walletAmount != null) {
+              dash.venderModel.value!.walletAmount = value.walletAmount;
+              dash.venderModel.refresh();
+            }
+          }
         }
       },
     );

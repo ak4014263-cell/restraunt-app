@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:restaurant/constant/show_toast_dialog.dart';
 import 'package:restaurant/controller/dash_board_controller.dart';
+import 'package:restaurant/controller/wallet_controller.dart';
 import 'package:restaurant/themes/app_them_data.dart';
 import 'package:restaurant/utils/dark_theme_provider.dart';
 import 'package:restaurant/utils/translation_notifier.dart';
@@ -56,7 +57,16 @@ class DashBoardScreen extends StatelessWidget {
                     backgroundColor: isDark ? AppThemeData.grey900 : AppThemeData.grey50,
                     selectedItemColor: AppThemeData.secondary300,
                     unselectedItemColor: isDark ? AppThemeData.grey300 : AppThemeData.grey600,
-                    onTap: (index) => controller.selectedIndex.value = index,
+                    onTap: (index) {
+                      controller.selectedIndex.value = index;
+                      if (index >= 0 && index < controller.navigationItems.length &&
+                          controller.navigationItems[index].label == "Wallet") {
+                        controller.getVendor();
+                        if (Get.isRegistered<WalletController>()) {
+                          Get.find<WalletController>().getWalletTransaction(false);
+                        }
+                      }
+                    },
                     items: List.generate(
                       controller.navigationItems.length,
                       (index) => navigationBarItem(

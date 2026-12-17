@@ -3,6 +3,7 @@ import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:get/get.dart';
+import 'package:restaurant/controller/wallet_controller.dart';
 import 'package:restaurant/constant/constant.dart';
 import 'package:restaurant/constant/show_toast_dialog.dart';
 import 'package:restaurant/services/api_config.dart';
@@ -35,6 +36,8 @@ class HomeController extends GetxController with WidgetsBindingObserver {
 
   Set<String> _knownNewOrderIds = <String>{};
   bool _applyingOrders = false;
+  int _lastCompletedOrderCount = 0;
+  bool _hasCompletedSnapshot = false;
 
   @override
   void onInit() {
@@ -229,6 +232,13 @@ class HomeController extends GetxController with WidgetsBindingObserver {
       newOrderList.refresh();
       acceptedOrderList.refresh();
       update();
+
+      final currentCompletedCount = nextCompleted.length;
+      if (_hasCompletedSnapshot && currentCompletedCount > _lastCompletedOrderCount && Get.isRegistered<WalletController>()) {
+        Get.find<WalletController>().getWalletTransaction(false);
+      }
+      _lastCompletedOrderCount = currentCompletedCount;
+      _hasCompletedSnapshot = true;
 
       final currentNewIds = nextNew
           .map((e) => e.id?.toString() ?? '')
