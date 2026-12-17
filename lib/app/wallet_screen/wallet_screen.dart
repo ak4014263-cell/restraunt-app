@@ -158,7 +158,7 @@ class WalletScreen extends StatelessWidget {
                                               color: AppThemeData.secondary300,
                                               textColor: AppThemeData.grey50,
                                               onPress: () {
-                                                if ((Constant.userModel!.userBankDetails != null && Constant.userModel!.userBankDetails!.accountNumber.isNotEmpty) ||
+                                                if ((Constant.userModel?.userBankDetails != null && Constant.userModel!.userBankDetails!.accountNumber.isNotEmpty) ||
                                                     controller.withdrawMethodModel.value.id != null) {
                                                   controller.amountTextFieldController.value.text = '';
                                                   controller.noteTextFieldController.value.text = '';
@@ -454,7 +454,7 @@ class WalletScreen extends StatelessWidget {
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                                 child: Column(
                                   children: [
-                                    Constant.userModel!.userBankDetails == null || Constant.userModel!.userBankDetails!.accountNumber.isEmpty
+                                    Constant.userModel?.userBankDetails == null || Constant.userModel!.userBankDetails!.accountNumber.isEmpty
                                         ? const SizedBox()
                                         : InkWell(
                                             splashColor: Colors.transparent,
@@ -695,7 +695,7 @@ class WalletScreen extends StatelessWidget {
                               ShowToastDialog.showToast("Please enter amount");
                             } else if (controller.noteTextFieldController.value.text.isEmpty) {
                               ShowToastDialog.showToast("Please enter note");
-                            } else if (double.parse(controller.userModel.value.walletAmount.toString()) <= 0) {
+                            } else if ((double.tryParse(controller.userModel.value.walletAmount.toString()) ?? 0.0) <= 0) {
                               ShowToastDialog.showToast("You are not able to place Withdraw request due to insufficient wallet amount");
                             } else {
                               if (controller.isWithdrawBTnEnabled.value == true) {
@@ -783,7 +783,7 @@ class WalletScreen extends StatelessWidget {
                               ),
                             ),
                             TranslatedText(
-                              "(${transactionModel.withdrawMethod!.capitalizeString()})",
+                              "(${(transactionModel.withdrawMethod ?? '').capitalizeString()})",
                               style: TextStyle(
                                 fontSize: 14,
                                 fontFamily: AppThemeData.medium,
@@ -825,7 +825,7 @@ class WalletScreen extends StatelessWidget {
                         ),
                       ),
                       TranslatedText(
-                        Constant.timestampToDateTime(transactionModel.paidDate!),
+                        transactionModel.paidDate == null ? "" : Constant.timestampToDateTime(transactionModel.paidDate!),
                         style: TextStyle(fontSize: 12, fontFamily: AppThemeData.medium, fontWeight: FontWeight.w500, color: themeChange.getThem() ? AppThemeData.grey200 : AppThemeData.grey700),
                       ),
                     ],
@@ -913,7 +913,7 @@ class WalletScreen extends StatelessWidget {
                     height: 2,
                   ),
                   TranslatedText(
-                    Constant.timestampToDateTime(transactionModel.date!),
+                    transactionModel.date == null ? "" : Constant.timestampToDateTime(transactionModel.date!),
                     style: TextStyle(fontSize: 12, fontFamily: AppThemeData.medium, fontWeight: FontWeight.w500, color: themeChange.getThem() ? AppThemeData.grey200 : AppThemeData.grey700),
                   ),
                 ],

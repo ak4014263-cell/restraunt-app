@@ -220,11 +220,12 @@ class Constant {
   }
 
   static String orderId({String orderId = ''}) {
-    return "#${(orderId).substring(orderId.length - 10)}";
+    if (orderId.length <= 10) return "#$orderId";
+    return "#${orderId.substring(orderId.length - 10)}";
   }
 
   static String amountShow({required String? amount, int? decimalDigits}) {
-    final value = (amount == null || amount == "null" || amount.isEmpty) ? 0.0 : double.parse(amount);
+    final value = (amount == null || amount == "null" || amount.isEmpty) ? 0.0 : (double.tryParse(amount) ?? 0.0);
     final formatted = value.toStringAsFixed(decimalDigits ?? currencyModel?.decimalDigits ?? 3);
     final symbol = currencyModel?.symbol ?? '₹';
     return currencyModel?.symbolAtRight == true ? ' $formatted $symbol' : ' $symbol $formatted';
@@ -693,6 +694,7 @@ class Constant {
 
 extension StringExtension on String {
   String capitalizeString() {
+    if (isEmpty) return this;
     return "${this[0].toUpperCase()}${substring(1).toLowerCase()}";
   }
 }

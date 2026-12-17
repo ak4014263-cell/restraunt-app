@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:country_code_picker/country_code_picker.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -21,19 +23,29 @@ import 'package:restaurant/utils/notification_service.dart';
 import 'package:restaurant/utils/preferences.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  try {
-    await dotenv.load(fileName: ".env");
-  } catch (_) {}
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  FirebaseMessaging.onBackgroundMessage(firebaseMessageBackgroundHandle);
+void main() {
+  runZonedGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+    FlutterError.onError = (FlutterErrorDetails details) {
+      FlutterError.presentError(details);
+      if (kDebugMode) {
+        debugPrint('FlutterError: ${details.exceptionAsString()}');
+      }
+    };
+    try {
+      await dotenv.load(fileName: ".env");
+    } catch (_) {}
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    FirebaseMessaging.onBackgroundMessage(firebaseMessageBackgroundHandle);
 
-  await Preferences.initPref();
-  SettingsApi.prefetch();
-  runApp(const MyApp());
+    await Preferences.initPref();
+    SettingsApi.prefetch();
+    runApp(const MyApp());
+  }, (error, stack) {
+    debugPrint('Uncaught zone error: $error\n$stack');
+  });
 }
 
 class MyApp extends StatefulWidget {

@@ -373,11 +373,17 @@ class AddRestaurantScreen extends StatelessWidget {
                                       borderSide: BorderSide(color: themeChange.getThem() ? AppThemeData.grey900 : AppThemeData.grey50, width: 1),
                                     ),
                                   ),
-                                  initialValue: controller.selectedZone.value.id == null ? null : controller.selectedZone.value,
+                                  initialValue: controller.selectedZone.value.id == null
+                                      ? null
+                                      : controller.zoneList.cast<ZoneModel?>().firstWhere(
+                                            (z) => z?.id == controller.selectedZone.value.id,
+                                            orElse: () => null,
+                                          ),
                                   onChanged: Constant.userModel?.role == Constant.userRoleEmployee
                                       ? null
                                       : (value) {
-                                          controller.selectedZone.value = value!;
+                                          if (value == null) return;
+                                          controller.selectedZone.value = value;
                                           controller.update();
                                         },
                                   style: TextStyle(fontSize: 14, color: themeChange.getThem() ? AppThemeData.grey50 : AppThemeData.grey900, fontFamily: AppThemeData.medium),
@@ -565,22 +571,22 @@ class AddRestaurantScreen extends StatelessWidget {
                                   builder: (_, __, ___) {
                                     return IgnorePointer(
                                       ignoring: Constant.userModel?.role == Constant.userRoleEmployee,
-                                      child: MultiSelectDialogField(
+                                      child: MultiSelectDialogField<String>(
                                         buttonText: Text("Select".tr),
                                         title: Text("Select".tr),
                                         confirmText: Text('Ok'.tr),
                                         cancelText: Text('Cancel'.tr),
                                         items: ['Good for Breakfast', 'Good for Lunch', 'Good for Dinner', 'Takes Reservations', 'Vegetarian Friendly', 'Live Music', 'Outdoor Seating', 'Free Wi-Fi']
-                                            .map((e) => MultiSelectItem(e, e.tr))
+                                            .map((e) => MultiSelectItem<String>(e, e.tr))
                                             .toList(),
                                         listType: MultiSelectListType.CHIP,
-                                        initialValue: controller.selectedService.toList(),
+                                        initialValue: controller.selectedService.map((e) => e.toString()).toList(),
                                         decoration: BoxDecoration(
                                             borderRadius: const BorderRadius.all(Radius.circular(6)),
                                             color: themeChange.getThem() ? AppThemeData.grey900 : AppThemeData.grey50,
                                             border: Border.all(color: themeChange.getThem() ? AppThemeData.grey900 : AppThemeData.grey50)),
                                         onConfirm: (values) {
-                                          controller.selectedService.value = values;
+                                          controller.selectedService.value = values.map((e) => e.toString()).toList();
                                         },
                                       ),
                                     );

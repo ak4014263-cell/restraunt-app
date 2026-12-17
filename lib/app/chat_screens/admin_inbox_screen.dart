@@ -62,9 +62,9 @@ class AdminInboxScreen extends StatelessWidget {
 
               Get.to(const ChatScreen(), arguments: {
                 "sectionType": 'adv',
-                "senderName": restaurant!.fullName(),
+                "senderName": restaurant?.fullName() ?? '',
                 "senderId": Constant.userModel?.id,
-                "senderProfileUrl": restaurant.profilePictureURL,
+                "senderProfileUrl": restaurant?.profilePictureURL ?? '',
                 "orderId": inboxModel.orderId,
                 "receivedName": 'Admin',
                 "receivedId": 'admin',
@@ -83,10 +83,13 @@ class AdminInboxScreen extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(8.0),
                   child: FutureBuilder(
-                      future: FireStoreUtils.getAdvertisementById(advertisementId: inboxModel.orderId!),
+                      future: FireStoreUtils.getAdvertisementById(advertisementId: inboxModel.orderId ?? ''),
                       builder: (context, snapshot) {
                         if (snapshot.connectionState == ConnectionState.done) {
-                          AdvertisementModel advertisementModel = snapshot.data!;
+                          AdvertisementModel? advertisementModel = snapshot.data;
+                          if (advertisementModel == null) {
+                            return const SizedBox();
+                          }
                           return Row(
                             children: [
                               ClipRRect(
@@ -119,7 +122,7 @@ class AdminInboxScreen extends StatelessWidget {
                                           ),
                                         ),
                                         TranslatedText(
-                                          Constant.timestampToDate(inboxModel.createdAt!),
+                                          inboxModel.createdAt == null ? '' : Constant.timestampToDate(inboxModel.createdAt!),
                                           textAlign: TextAlign.start,
                                           style: TextStyle(
                                             fontFamily: AppThemeData.regular,
@@ -178,7 +181,7 @@ class AdminInboxScreen extends StatelessWidget {
                                           ),
                                         ),
                                         TranslatedText(
-                                          Constant.timestampToDate(inboxModel.createdAt!),
+                                          inboxModel.createdAt == null ? '' : Constant.timestampToDate(inboxModel.createdAt!),
                                           textAlign: TextAlign.start,
                                           style: TextStyle(
                                             fontFamily: AppThemeData.regular,

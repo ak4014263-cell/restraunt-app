@@ -42,7 +42,7 @@ class AddRestaurantController extends GetxController {
   Rx<ZoneModel> selectedZone = ZoneModel().obs;
 
   // Rx<VendorCategoryModel> selectedCategory = VendorCategoryModel().obs;
-  RxList selectedService = [].obs;
+  RxList<String> selectedService = <String>[].obs;
 
   RxList<VendorCategoryModel> selectedCategories = <VendorCategoryModel>[].obs;
 
