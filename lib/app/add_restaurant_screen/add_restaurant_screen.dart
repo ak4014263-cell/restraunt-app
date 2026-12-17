@@ -478,7 +478,10 @@ class AddRestaurantScreen extends StatelessWidget {
                                         hintText: 'Select Categories'.tr,
                                       ),
                                     ),
-                                    compareFn: (i1, i2) => i1.title == i2.title,
+                                    compareFn: (i1, i2) =>
+                                        (i1.id ?? '').isNotEmpty && (i2.id ?? '').isNotEmpty
+                                            ? i1.id == i2.id
+                                            : i1.title == i2.title,
                                     popupProps: MultiSelectionPopupProps.menu(
                                       textDirection: isRTL == true ? TextDirection.rtl : TextDirection.ltr,
                                       fit: FlexFit.tight,
@@ -532,7 +535,7 @@ class AddRestaurantScreen extends StatelessWidget {
                                       },
                                     ),
                                     itemAsString: (VendorCategoryModel u) => u.title.toString().tr,
-                                    selectedItems: controller.selectedCategories,
+                                    selectedItems: controller.selectedCategories.toList(),
                                     onSaved: (data) {},
                                     onSelected: (data) {
                                       controller.selectedCategories.clear();
@@ -571,7 +574,7 @@ class AddRestaurantScreen extends StatelessWidget {
                                             .map((e) => MultiSelectItem(e, e.tr))
                                             .toList(),
                                         listType: MultiSelectListType.CHIP,
-                                        initialValue: controller.selectedService,
+                                        initialValue: controller.selectedService.toList(),
                                         decoration: BoxDecoration(
                                             borderRadius: const BorderRadius.all(Radius.circular(6)),
                                             color: themeChange.getThem() ? AppThemeData.grey900 : AppThemeData.grey50,

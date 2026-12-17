@@ -717,12 +717,12 @@ class WalletScreen extends StatelessWidget {
                                                   ? "razorpay"
                                                   : "stripe",
                                 );
-                                await FireStoreUtils.withdrawWalletAmount(withdrawHistory);
-                                await FireStoreUtils.updateUserWallet(amount: "-${controller.amountTextFieldController.value.text}", userId: FireStoreUtils.getCurrentUid()).then((value) {
+                                final submitted = await FireStoreUtils.withdrawWalletAmount(withdrawHistory);
+                                if (submitted == true) {
                                   Get.back();
                                   FireStoreUtils.sendPayoutMail(amount: controller.amountTextFieldController.value.text, payoutrequestid: withdrawHistory.id.toString());
-                                  controller.getWalletTransaction(false);
-                                });
+                                  await controller.getWalletTransaction(false);
+                                }
                                 controller.isWithdrawBTnEnabled.value = true;
                               }
                             }

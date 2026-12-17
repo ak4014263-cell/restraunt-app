@@ -207,9 +207,18 @@ class WalletController extends GetxController {
       },
     );
     await FireStoreUtils.getUserProfile(FireStoreUtils.getCurrentUid()).then(
-      (value) {
+      (value) async {
         if (value != null) {
+          if (FireStoreUtils.lastWalletBalance != null) {
+            value.walletAmount = FireStoreUtils.lastWalletBalance;
+          } else if ((value.vendorID ?? '').isNotEmpty) {
+            final v = await FireStoreUtils.getVendorById(value.vendorID!, forceRefresh: true);
+            if (v?.walletAmount != null) {
+              value.walletAmount = v!.walletAmount;
+            }
+          }
           userModel.value = value;
+          Constant.userModel = value;
         }
       },
     );

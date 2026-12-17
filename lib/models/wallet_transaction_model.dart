@@ -12,6 +12,7 @@ class WalletTransactionModel {
   String? id;
   String? transactionUser;
   String? note;
+  double? balanceAfter;
 
   WalletTransactionModel({
     this.userId,
@@ -25,14 +26,27 @@ class WalletTransactionModel {
     this.id,
     this.transactionUser,
     this.note,
+    this.balanceAfter,
   });
 
   WalletTransactionModel.fromJson(Map<String, dynamic> json) {
     id = json['id']?.toString();
     userId = (json['user_id'] ?? json['userId'])?.toString();
     paymentMethod = (json['payment_method'] ?? json['paymentMethod'])?.toString();
-    amount = double.tryParse("${json['amount'] ?? 0.0}") ?? 0.0;
-    isTopup = json['isTopUp'];
+    final rawAmount = double.tryParse("${json['amount'] ?? 0.0}") ?? 0.0;
+    amount = rawAmount.abs();
+    balanceAfter = double.tryParse("${json['balanceAfter'] ?? ''}");
+    if (rawAmount < 0) {
+      isTopup = false;
+    } else if (json['isTopUp'] is bool) {
+      isTopup = json['isTopUp'] as bool;
+      // Backend order/refund credits previously omitted isTopUp and stored balanceAfter >= 0.
+      if (isTopup == false && rawAmount > 0 && balanceAfter != null) {
+        isTopup = true;
+      }
+    } else {
+      isTopup = rawAmount > 0;
+    }
     orderId = (json['order_id'] ?? json['orderId'])?.toString();
     subscriptionId = (json['subscription_id'] ?? json['subscriptionId'])?.toString();
     paymentStatus = (json['payment_status'] ?? json['paymentStatus'])?.toString();

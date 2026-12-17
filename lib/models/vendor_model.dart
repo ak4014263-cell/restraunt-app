@@ -142,8 +142,14 @@ class VendorModel {
       categoryID = json['categoryID'];
     } else if (json['categories'] is List) {
       categoryID = (json['categories'] as List)
-          .map((c) => c is Map ? (c['id'] ?? c['categoryId']) : c)
+          .map((c) {
+            if (c is Map) {
+              return c['categoryId'] ?? (c['category'] is Map ? c['category']['id'] : null) ?? c['id'];
+            }
+            return c;
+          })
           .where((id) => id != null)
+          .map((id) => id.toString())
           .toList();
     } else {
       categoryID = [];
@@ -159,7 +165,7 @@ class VendorModel {
         }
       }
     }
-    location = json['location'] ?? json['address'];
+    location = (json['location'] ?? json['address'])?.toString();
     fcmToken = json['fcmToken'];
     g = json['g'] is Map ? G.fromJson(Map<String, dynamic>.from(json['g'])) : null;
     hidephotos = json['hidephotos'] ?? json['hidePhotos'];
@@ -182,7 +188,7 @@ class VendorModel {
         : null;
     authorProfilePic = json['authorProfilePic'];
     authorName = json['authorName'];
-    phonenumber = json['phonenumber'] ?? json['phone'];
+    phonenumber = (json['phonenumber'] ?? json['phone'])?.toString();
     if (json['specialDiscount'] is List) {
       specialDiscount = <SpecialDiscount>[];
       for (final v in json['specialDiscount']) {
@@ -207,7 +213,14 @@ class VendorModel {
       categoryTitle = json['categoryTitle'];
     } else if (json['categories'] is List) {
       categoryTitle = (json['categories'] as List)
-          .map((c) => c is Map ? (c['title'] ?? c['name']) : null)
+          .map((c) {
+            if (c is Map) {
+              return (c['category'] is Map ? (c['category']['title'] ?? c['category']['name']) : null) ??
+                  c['title'] ??
+                  c['name'];
+            }
+            return null;
+          })
           .where((t) => t != null)
           .toList();
     } else {
@@ -407,11 +420,17 @@ class DeliveryCharge {
 
   DeliveryCharge({this.minimumDeliveryChargesWithinKm, this.minimumDeliveryCharges, this.deliveryChargesPerKm, this.vendorCanModify});
 
+  static num? _toNum(dynamic value) {
+    if (value == null) return null;
+    if (value is num) return value;
+    return num.tryParse(value.toString());
+  }
+
   DeliveryCharge.fromJson(Map<String, dynamic> json) {
-    minimumDeliveryChargesWithinKm = json['minimum_delivery_charges_within_km'];
-    minimumDeliveryCharges = json['minimum_delivery_charges'];
-    deliveryChargesPerKm = json['delivery_charges_per_km'];
-    vendorCanModify = json['vendor_can_modify'];
+    minimumDeliveryChargesWithinKm = _toNum(json['minimum_delivery_charges_within_km'] ?? json['minimumDeliveryChargesWithinKm']);
+    minimumDeliveryCharges = _toNum(json['minimum_delivery_charges'] ?? json['minimumDeliveryCharges']);
+    deliveryChargesPerKm = _toNum(json['delivery_charges_per_km'] ?? json['deliveryChargesPerKm']);
+    vendorCanModify = json['vendor_can_modify'] ?? json['vendorCanModify'];
   }
 
   Map<String, dynamic> toJson() {
@@ -460,11 +479,11 @@ class SpecialDiscountTimeslot {
   SpecialDiscountTimeslot({this.discount, this.discountType, this.to, this.type, this.from});
 
   SpecialDiscountTimeslot.fromJson(Map<String, dynamic> json) {
-    discount = json['discount'];
-    discountType = json['discount_type'];
-    to = json['to'];
-    type = json['type'];
-    from = json['from'];
+    discount = json['discount']?.toString();
+    discountType = (json['discount_type'] ?? json['discountType'])?.toString();
+    to = json['to']?.toString();
+    type = json['type']?.toString();
+    from = json['from']?.toString();
   }
 
   Map<String, dynamic> toJson() {

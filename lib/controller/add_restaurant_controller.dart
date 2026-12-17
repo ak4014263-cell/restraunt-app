@@ -77,7 +77,7 @@ class AddRestaurantController extends GetxController {
         }
       });
       if (Constant.userModel?.vendorID != null && Constant.userModel?.vendorID?.isNotEmpty == true) {
-        await FireStoreUtils.getVendorById(Constant.userModel!.vendorID.toString()).then(
+        await FireStoreUtils.getVendorById(Constant.userModel!.vendorID.toString(), forceRefresh: true).then(
           (value) {
             if (value != null) {
               vendorModel.value = value;
@@ -108,8 +108,9 @@ class AddRestaurantController extends GetxController {
                 selectedCategories.value = vendorCategoryList.where((category) => vendorModel.value.categoryID!.contains(category.id)).toList();
               }
 
+              selectedService.clear();
               vendorModel.value.filters?.toJson().forEach((key, value) {
-                if (value != null && value.toString().contains("Yes")) {
+                if (value != null && (value.toString().toLowerCase().contains("yes") || value == true)) {
                   selectedService.add(key);
                 }
               });
@@ -124,14 +125,14 @@ class AddRestaurantController extends GetxController {
           isEnableDeliverySettings.value = deliveryChargeModel.value.vendorCanModify ?? false;
           if (value.vendorCanModify == true) {
             if (vendorModel.value.deliveryCharge != null) {
-              chargePerKmController.value.text = vendorModel.value.deliveryCharge!.deliveryChargesPerKm.toString();
-              minDeliveryChargesController.value.text = vendorModel.value.deliveryCharge!.minimumDeliveryCharges.toString();
-              minDeliveryChargesWithinKMController.value.text = vendorModel.value.deliveryCharge!.minimumDeliveryChargesWithinKm.toString();
+              chargePerKmController.value.text = (vendorModel.value.deliveryCharge!.deliveryChargesPerKm ?? 0).toString();
+              minDeliveryChargesController.value.text = (vendorModel.value.deliveryCharge!.minimumDeliveryCharges ?? 0).toString();
+              minDeliveryChargesWithinKMController.value.text = (vendorModel.value.deliveryCharge!.minimumDeliveryChargesWithinKm ?? 0).toString();
             }
           } else {
-            chargePerKmController.value.text = deliveryChargeModel.value.deliveryChargesPerKm.toString();
-            minDeliveryChargesController.value.text = deliveryChargeModel.value.minimumDeliveryCharges.toString();
-            minDeliveryChargesWithinKMController.value.text = deliveryChargeModel.value.minimumDeliveryChargesWithinKm.toString();
+            chargePerKmController.value.text = (deliveryChargeModel.value.deliveryChargesPerKm ?? 0).toString();
+            minDeliveryChargesController.value.text = (deliveryChargeModel.value.minimumDeliveryCharges ?? 0).toString();
+            minDeliveryChargesWithinKMController.value.text = (deliveryChargeModel.value.minimumDeliveryChargesWithinKm ?? 0).toString();
           }
         }
       });

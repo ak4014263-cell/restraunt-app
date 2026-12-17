@@ -1048,11 +1048,19 @@ class FireStoreUtils {
 
   static Future<void> bumpVendorMenuVersion(String? vendorId) async {}
 
+  static num? lastWalletBalance;
+
   static Future<List<WalletTransactionModel>?> getWalletTransaction() async {
     List<WalletTransactionModel> walletTransactionList = [];
     try {
       final res = await ApiService().get(ApiConfig.wallet);
       if (ApiService().isSuccess(res)) {
+        if (res.body.isNotEmpty) {
+          final decoded = jsonDecode(res.body);
+          if (decoded is Map && decoded['balance'] != null) {
+            lastWalletBalance = num.tryParse(decoded['balance'].toString());
+          }
+        }
         final list = _decodeList(res);
         if (list is List) {
           for (var element in list) {
@@ -1077,6 +1085,12 @@ class FireStoreUtils {
         },
       );
       if (ApiService().isSuccess(res)) {
+        if (res.body.isNotEmpty) {
+          final decoded = jsonDecode(res.body);
+          if (decoded is Map && decoded['balance'] != null) {
+            lastWalletBalance = num.tryParse(decoded['balance'].toString());
+          }
+        }
         final list = _decodeList(res);
         if (list is List) {
           for (var element in list) {
@@ -1150,10 +1164,12 @@ class FireStoreUtils {
 
   static final Map<String, VendorModel> _vendorSessionCache = {};
 
-  static Future<VendorModel?> getVendorById(String vendorId) async {
+  static Future<VendorModel?> getVendorById(String vendorId, {bool forceRefresh = false}) async {
     if (vendorId.isEmpty) return null;
-    final hit = _vendorSessionCache[vendorId];
-    if (hit != null) return hit;
+    if (!forceRefresh) {
+      final hit = _vendorSessionCache[vendorId];
+      if (hit != null) return hit;
+    }
 
     try {
       final res = await ApiService().get(ApiConfig.vendorDetail(vendorId));

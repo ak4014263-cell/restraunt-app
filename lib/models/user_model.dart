@@ -97,8 +97,13 @@ class UserModel {
     countryCode = json['countryCode'];
     countryISOCode = json['countryISOCode'] ?? json['countryIsoCode'];
     phoneNumber = json['phoneNumber'];
-    walletAmount =
-        _parseNum(json['wallet_amount'] ?? json['walletAmount']) ?? 0;
+    walletAmount = _parseNum(
+          json['vendorWalletAmount'] ??
+              (json['ownedVendor'] is Map ? json['ownedVendor']['walletAmount'] : null) ??
+              json['wallet_amount'] ??
+              json['walletAmount'],
+        ) ??
+        0;
     createdAt = Timestamp.parse(json['createdAt']);
     active = json['active'];
     isActive = json['isActive'] ?? json['isOnline'];
