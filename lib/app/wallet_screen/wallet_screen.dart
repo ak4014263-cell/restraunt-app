@@ -71,7 +71,7 @@ class WalletScreen extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  Constant.amountShow(amount: controller.userModel.value.walletAmount.toString(), decimalDigits: 3),
+                                  Constant.amountShow(amount: controller.userModel.value.walletAmount.toString()),
                                   maxLines: 1,
                                   style: TextStyle(
                                     color: themeChange.getThem() ? AppThemeData.grey900 : AppThemeData.grey900,
@@ -102,7 +102,7 @@ class WalletScreen extends StatelessWidget {
                                             ),
                                           ),
                                           Text(
-                                            Constant.amountShow(amount: controller.orderAmount.value.toString(), decimalDigits: 3),
+                                            Constant.amountShow(amount: controller.orderAmount.value.toString()),
                                             maxLines: 1,
                                             style: TextStyle(
                                               color: themeChange.getThem() ? AppThemeData.grey900 : AppThemeData.grey900,
@@ -923,8 +923,8 @@ class WalletScreen extends StatelessWidget {
                       ),
                       Text(
                         transactionModel.isTopup == false
-                            ? "-${Constant.amountShow(amount: transactionModel.amount.toString(), decimalDigits: 3)}"
-                            : Constant.amountShow(amount: transactionModel.amount.toString(), decimalDigits: 3),
+                            ? "-${Constant.amountShow(amount: transactionModel.amount.toString())}"
+                            : Constant.amountShow(amount: transactionModel.amount.toString()),
                         style: TextStyle(
                           fontSize: 16,
                           fontFamily: AppThemeData.medium,

@@ -911,27 +911,8 @@ class FireStoreUtils {
   }
 
   static Future<void> restaurantVendorWalletSet(OrderModel orderModel) async {
-    final finalVendorPayout = await calculateVendorPayoutAmount(orderModel);
-    final vendorId = orderModel.vendor!.author;
-
-    final orderWalletTxn = WalletTransactionModel(
-      id: const Uuid().v4(),
-      orderId: orderModel.id,
-      userId: vendorId,
-      amount: finalVendorPayout,
-      date: Timestamp.now(),
-      isTopup: true,
-      note: "Order amount credited",
-      paymentMethod: "wallet",
-      paymentStatus: "success",
-      transactionUser: "vendor",
-    );
-
-    await setWalletTransaction(orderWalletTxn);
-    await updateUserWallet(
-      amount: finalVendorPayout.toString(),
-      userId: vendorId.toString(),
-    );
+    // Backend settles restaurant earnings atomically when the order completes.
+    log("restaurantVendorWalletSet skipped: handled server-side for order ${orderModel.id}");
   }
 
   static Future<RatingModel?> getOrderReviewsByID(String orderId, String productID) async {
@@ -1049,16 +1030,26 @@ class FireStoreUtils {
   static Future<void> bumpVendorMenuVersion(String? vendorId) async {}
 
   static num? lastWalletBalance;
+  static double? lastOrderAmount;
+  static double? lastTaxAmount;
 
   static Future<List<WalletTransactionModel>?> getWalletTransaction() async {
     List<WalletTransactionModel> walletTransactionList = [];
     try {
-      final res = await ApiService().get(ApiConfig.wallet);
+      final res = await ApiService().get(ApiConfig.wallet, queryParams: {'limit': '100'});
       if (ApiService().isSuccess(res)) {
         if (res.body.isNotEmpty) {
           final decoded = jsonDecode(res.body);
-          if (decoded is Map && decoded['balance'] != null) {
-            lastWalletBalance = num.tryParse(decoded['balance'].toString());
+          if (decoded is Map) {
+            if (decoded['balance'] != null) {
+              lastWalletBalance = num.tryParse(decoded['balance'].toString());
+            }
+            if (decoded['orderAmount'] != null) {
+              lastOrderAmount = double.tryParse(decoded['orderAmount'].toString());
+            }
+            if (decoded['taxAmount'] != null) {
+              lastTaxAmount = double.tryParse(decoded['taxAmount'].toString());
+            }
           }
         }
         final list = _decodeList(res);
@@ -1080,6 +1071,7 @@ class FireStoreUtils {
       final res = await ApiService().get(
         ApiConfig.wallet,
         queryParams: {
+          'limit': '100',
           'startDate': startTime.toDate().toIso8601String(),
           'endDate': endTime.toDate().toIso8601String(),
         },
@@ -1087,8 +1079,16 @@ class FireStoreUtils {
       if (ApiService().isSuccess(res)) {
         if (res.body.isNotEmpty) {
           final decoded = jsonDecode(res.body);
-          if (decoded is Map && decoded['balance'] != null) {
-            lastWalletBalance = num.tryParse(decoded['balance'].toString());
+          if (decoded is Map) {
+            if (decoded['balance'] != null) {
+              lastWalletBalance = num.tryParse(decoded['balance'].toString());
+            }
+            if (decoded['orderAmount'] != null) {
+              lastOrderAmount = double.tryParse(decoded['orderAmount'].toString());
+            }
+            if (decoded['taxAmount'] != null) {
+              lastTaxAmount = double.tryParse(decoded['taxAmount'].toString());
+            }
           }
         }
         final list = _decodeList(res);

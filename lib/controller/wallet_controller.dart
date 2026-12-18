@@ -88,7 +88,7 @@ class WalletController extends GetxController {
         row.cells[1].value = element.orderId == null ? '' : Constant.orderId(orderId: element.orderId.toString());
 
         // â‚¹ symbol now SAFE âœ…
-        row.cells[2].value = Constant.amountShow(amount: element.amount.toString(), decimalDigits: 3);
+        row.cells[2].value = Constant.amountShow(amount: element.amount.toString());
 
         row.cells[3].value = element.date != null ? Constant.timestampToDateTime(element.date!) : '';
       }
@@ -136,68 +136,43 @@ class WalletController extends GetxController {
   RxBool isWithdrawBTnEnabled = true.obs;
   RxString userId = ''.obs;
   Future<void> getWalletTransaction(bool isFilter) async {
-    if (isFilter) {
-      await FireStoreUtils.getFilterWalletTransaction(Timestamp.fromDate(DateTime(startDate.value.year, startDate.value.month, startDate.value.day, 00, 00)),
-              Timestamp.fromDate(DateTime(endDate.value.year, endDate.value.month, endDate.value.day, 23, 59)))
-          .then(
-        (value) {
-          if (value != null) {
-            taxAmount.value = 0;
-            orderAmount.value = 0;
-            walletTransactionList.value = value;
+    FireStoreUtils.lastWalletBalance = null;
+    FireStoreUtils.lastOrderAmount = null;
+    FireStoreUtils.lastTaxAmount = null;
+    final List<WalletTransactionModel>? value = isFilter
+        ? await FireStoreUtils.getFilterWalletTransaction(
+            Timestamp.fromDate(DateTime(startDate.value.year, startDate.value.month, startDate.value.day, 00, 00)),
+            Timestamp.fromDate(DateTime(endDate.value.year, endDate.value.month, endDate.value.day, 23, 59)),
+          )
+        : await FireStoreUtils.getWalletTransaction();
+    if (value != null) {
+      taxAmount.value = 0;
+      orderAmount.value = 0;
+      walletTransactionList.value = value;
 
-            walletTransactionList.where((element) => element.paymentMethod == "tax").toList();
-            for (var element in walletTransactionList) {
-              if (element.orderId != null && element.orderId != '') {
-                final amount = double.tryParse(element.amount?.toString() ?? '') ?? 0.0;
-                if (element.paymentMethod == "tax") {
-                  if (element.isTopup == false) {
-                    taxAmount.value -= amount;
-                  } else {
-                    taxAmount.value += amount;
-                  }
-                } else {
-                  if (element.isTopup == false) {
-                    orderAmount.value -= amount;
-                  } else {
-                    orderAmount.value += amount;
-                  }
-                }
+      if (FireStoreUtils.lastOrderAmount != null && FireStoreUtils.lastTaxAmount != null) {
+        orderAmount.value = FireStoreUtils.lastOrderAmount!;
+        taxAmount.value = FireStoreUtils.lastTaxAmount!;
+      } else {
+        for (var element in walletTransactionList) {
+          if (element.orderId != null && element.orderId != '') {
+            final amount = double.tryParse(element.amount?.toString() ?? '') ?? 0.0;
+            if (element.paymentMethod == "tax") {
+              if (element.isTopup == false) {
+                taxAmount.value -= amount;
+              } else {
+                taxAmount.value += amount;
+              }
+            } else {
+              if (element.isTopup == false) {
+                orderAmount.value -= amount;
+              } else {
+                orderAmount.value += amount;
               }
             }
           }
-        },
-      );
-    } else {
-      await FireStoreUtils.getWalletTransaction().then(
-        (value) {
-          if (value != null) {
-            taxAmount.value = 0;
-            orderAmount.value = 0;
-            walletTransactionList.value = value;
-
-            walletTransactionList.where((element) => element.paymentMethod == "tax").toList();
-            for (var element in walletTransactionList) {
-              if (element.orderId != null && element.orderId != '') {
-                final amount = double.tryParse(element.amount?.toString() ?? '') ?? 0.0;
-                if (element.paymentMethod == "tax") {
-                  if (element.isTopup == false) {
-                    taxAmount.value -= amount;
-                  } else {
-                    taxAmount.value += amount;
-                  }
-                } else {
-                  if (element.isTopup == false) {
-                    orderAmount.value -= amount;
-                  } else {
-                    orderAmount.value += amount;
-                  }
-                }
-              }
-            }
-          }
-        },
-      );
+        }
+      }
     }
 
     await FireStoreUtils.getWithdrawHistory().then(
