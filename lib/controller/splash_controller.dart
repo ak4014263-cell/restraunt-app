@@ -38,22 +38,26 @@ class SplashController extends GetxController {
         return;
       }
 
+      bool explicitlyDenied = false;
       final authService = AuthServiceNew();
       if (await authService.isLoggedIn()) {
         final userModel = await authService.getCurrentUser().timeout(const Duration(seconds: 8), onTimeout: () => null);
-        if (userModel != null &&
-            userModel.active == true &&
-            (userModel.role == Constant.userRoleVendor || userModel.role == Constant.userRoleEmployee)) {
-          Constant.userModel = userModel;
-          // Connect socket non-blockingly so a slow socket never stalls splash navigation.
-          // ignore: unawaited_futures
-          SocketService().connect();
-          if (userModel.role == Constant.userRoleVendor) {
-            VendorNavigation.goAfterAuth(userModel);
+        if (userModel != null) {
+          if (userModel.active == true &&
+              (userModel.role == Constant.userRoleVendor || userModel.role == Constant.userRoleEmployee)) {
+            Constant.userModel = userModel;
+            // Connect socket non-blockingly so a slow socket never stalls splash navigation.
+            // ignore: unawaited_futures
+            SocketService().connect();
+            if (userModel.role == Constant.userRoleVendor) {
+              VendorNavigation.goAfterAuth(userModel);
+            } else {
+              Get.offAll(const DashBoardScreen());
+            }
+            return;
           } else {
-            Get.offAll(const DashBoardScreen());
+            explicitlyDenied = true;
           }
-          return;
         }
       }
 
@@ -110,9 +114,24 @@ class SplashController extends GetxController {
         }
       }
 
+      // Do not force-logout on transient network timeouts/errors if tokens are still saved.
+      if (!explicitlyDenied &&
+          Preferences.getString(Preferences.accessToken).isNotEmpty &&
+          Preferences.getString(Preferences.userId).isNotEmpty) {
+        // ignore: unawaited_futures
+        SocketService().connect();
+        Get.offAll(const DashBoardScreen());
+        return;
+      }
+
       await AuthServiceNew().logout();
       Get.offAll(const LoginScreen());
     } catch (_) {
+      if (Preferences.getString(Preferences.accessToken).isNotEmpty &&
+          Preferences.getString(Preferences.userId).isNotEmpty) {
+        Get.offAll(const DashBoardScreen());
+        return;
+      }
       await AuthServiceNew().logout();
       Get.offAll(const LoginScreen());
     }

@@ -775,18 +775,8 @@ class FireStoreUtils {
     final packagingCharge = double.tryParse(orderModel.vendor?.packagingCharge.toString() ?? '0') ?? 0.0;
     final netFoodSubtotal = subTotal - couponAmount - specialDiscountAmount;
 
-    final adminCommissionRaw = double.tryParse(orderModel.adminCommission ?? '0') ?? 0.0;
-    double adminCommissionAmount;
-    if (orderModel.adminCommissionType == "Percent") {
-      if (adminCommissionRaw > 0) {
-        final basePrice = subTotal / (1 + (adminCommissionRaw / 100));
-        adminCommissionAmount = subTotal - basePrice;
-      } else {
-        adminCommissionAmount = 0.0;
-      }
-    } else {
-      adminCommissionAmount = adminCommissionRaw;
-    }
+    // Backend Order.adminCommission stores the computed commission Rupee amount.
+    final double adminCommissionAmount = double.tryParse(orderModel.adminCommission ?? '0') ?? 0.0;
 
     final commissionTaxAmount = Constant.calculateAdminCommissionTax(adminCommissionAmount);
     String gstNumber = '';

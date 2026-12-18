@@ -144,7 +144,13 @@ class Constant {
   static CurrencyModel? currencyModel;
   static AdminCommission? adminCommission;
   static AdminCommission? vendorAdminCommission;
-  static bool isEnableAdsFeature = false;
+  static final ValueNotifier<bool> adsFeatureNotifier = ValueNotifier<bool>(false);
+  static bool get isEnableAdsFeature => adsFeatureNotifier.value;
+  static set isEnableAdsFeature(bool value) {
+    if (adsFeatureNotifier.value != value) {
+      adsFeatureNotifier.value = value;
+    }
+  }
   static bool isSelfDeliveryFeature = false;
 
   static String orderRingtoneUrl = '';

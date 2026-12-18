@@ -178,6 +178,11 @@ class NotificationService {
       );
       await _ensureOrderAlertChannel(flutterLocalNotificationsPlugin);
       await _ensureGeneralAlertChannel(flutterLocalNotificationsPlugin);
+      try {
+        await FirebaseMessaging.instance.subscribeToTopic("restaurant");
+      } catch (e) {
+        log('subscribeToTopic(restaurant) error: $e');
+      }
       setupInteractedMessage();
       // The alert shown while the app was closed belongs to the background engine: if the app was opened by
       // tapping it, show the new orders now.

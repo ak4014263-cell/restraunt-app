@@ -30,21 +30,38 @@ class ApiService {
     await Preferences.clearKeyData(Preferences.refreshToken);
   }
 
-  Future<String?> _refreshAccessToken() async {
+  Future<String?>? _refreshInFlight;
+
+  Future<String?> _refreshAccessToken() {
+    final existing = _refreshInFlight;
+    if (existing != null) return existing;
+    final future = _doRefreshAccessToken();
+    _refreshInFlight = future.whenComplete(() {
+      _refreshInFlight = null;
+    });
+    return _refreshInFlight!;
+  }
+
+  Future<String?> _doRefreshAccessToken() async {
     final refreshToken = await _getRefreshToken();
     if (refreshToken == null) return null;
 
     try {
-      final response = await http.post(
-        Uri.parse('${ApiConfig.baseUrl}${ApiConfig.refresh}'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'refreshToken': refreshToken}),
-      );
+      final response = await http
+          .post(
+            Uri.parse('${ApiConfig.baseUrl}${ApiConfig.refresh}'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'refreshToken': refreshToken}),
+          )
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(response.body);
         await _saveTokens(data['accessToken'], data['refreshToken']);
         return data['accessToken'];
+      }
+      if (response.statusCode == 401) {
+        await _clearTokens();
       }
     } catch (e) {
       print('Token refresh failed: $e');

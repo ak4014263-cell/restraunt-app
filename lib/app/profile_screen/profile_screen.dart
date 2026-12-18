@@ -275,37 +275,43 @@ class ProfileScreen extends StatelessWidget {
                                                         },
                                                       )
                                                     : SizedBox(),
-                                        Visibility(
-                                            visible: Constant.isEnableAdsFeature == true,
-                                            child: (controller.userModel.value.isAutoVerify == false && controller.userModel.value.isDocumentVerify == false) ||
-                                                    (controller.userModel.value.vendorID == null || controller.userModel.value.vendorID!.isEmpty)
-                                                ? const SizedBox()
-                                                : Constant.storyEnable == false
-                                                    ? const SizedBox()
-                                                    : (Constant.getEmployeeRolePermission(module: "Advertisement") == true)
-                                                        ? cardDecoration(
-                                                            themeChange,
-                                                            controller,
-                                                            Container(
-                                                              width: 44,
-                                                              height: 44,
-                                                              decoration: ShapeDecoration(
-                                                                color: themeChange.getThem() ? AppThemeData.secondary600 : AppThemeData.secondary50,
-                                                                shape: RoundedRectangleBorder(
-                                                                  borderRadius: BorderRadius.circular(120),
+                                        ValueListenableBuilder<bool>(
+                                          valueListenable: Constant.adsFeatureNotifier,
+                                          builder: (context, adsEnabled, _) {
+                                            return Visibility(
+                                              visible: adsEnabled == true,
+                                              child: (controller.userModel.value.isAutoVerify == false && controller.userModel.value.isDocumentVerify == false) ||
+                                                      (controller.userModel.value.vendorID == null || controller.userModel.value.vendorID!.isEmpty)
+                                                  ? const SizedBox()
+                                                  : Constant.storyEnable == false
+                                                      ? const SizedBox()
+                                                      : (Constant.getEmployeeRolePermission(module: "Advertisement") == true)
+                                                          ? cardDecoration(
+                                                              themeChange,
+                                                              controller,
+                                                              Container(
+                                                                width: 44,
+                                                                height: 44,
+                                                                decoration: ShapeDecoration(
+                                                                  color: themeChange.getThem() ? AppThemeData.secondary600 : AppThemeData.secondary50,
+                                                                  shape: RoundedRectangleBorder(
+                                                                    borderRadius: BorderRadius.circular(120),
+                                                                  ),
+                                                                ),
+                                                                child: Padding(
+                                                                  padding: const EdgeInsets.all(10),
+                                                                  child: SvgPicture.asset("assets/icons/ic_advertisement.svg"),
                                                                 ),
                                                               ),
-                                                              child: Padding(
-                                                                padding: const EdgeInsets.all(10),
-                                                                child: SvgPicture.asset("assets/icons/ic_advertisement.svg"),
-                                                              ),
-                                                            ),
-                                                            "Advertisement",
-                                                            () {
-                                                              Get.to(const AdvertisementListScreen());
-                                                            },
-                                                          )
-                                                        : SizedBox()),
+                                                              "Advertisement",
+                                                              () {
+                                                                Get.to(const AdvertisementListScreen());
+                                                              },
+                                                            )
+                                                          : const SizedBox(),
+                                            );
+                                          },
+                                        ),
                                         controller.userModel.value.isAutoVerify == false && controller.userModel.value.isDocumentVerify == false
                                             ? const SizedBox()
                                             : (Constant.getEmployeeRolePermission(module: "Restaurant Information's") == true)
