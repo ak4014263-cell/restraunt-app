@@ -11,11 +11,19 @@ on:
         options:
           - 'true'
           - 'false'
+      runner:
+        description: 'macOS runner image'
+        required: false
+        default: 'macos-15'
+        type: choice
+        options:
+          - 'macos-15'
+          - 'macos-latest'
 
 jobs:
   build-ios:
     name: Build iOS Restaurant App
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     
     steps:
       - name: Checkout repository
@@ -186,7 +194,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: tangzo-restaurant-ios-v1.10.2-build37
+          name: tangzo-restaurant-ios-v1.10.3-build38
           path: ios/build/ipa/*.ipa
           retention-days: 30
       
