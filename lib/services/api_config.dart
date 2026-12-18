@@ -85,6 +85,10 @@ class ApiConfig {
 
   // Wallet & Payouts
   static const String wallet = "/wallet";
+
+  // Payments
+  static const String paymentCreate = "/payments/cashfree/create";
+  static const String paymentVerify = "/payments/cashfree/verify";
   static const String payouts = "/payouts";
   static const String payoutsMethod = "/payouts/method";
 

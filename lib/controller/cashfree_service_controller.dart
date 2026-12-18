@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'dart:developer';
 
 import 'package:flutter_cashfree_pg_sdk/api/cferrorresponse/cferrorresponse.dart';
 import 'package:flutter_cashfree_pg_sdk/api/cfpayment/cfwebcheckoutpayment.dart';
@@ -7,106 +7,112 @@ import 'package:flutter_cashfree_pg_sdk/api/cfsession/cfsession.dart';
 import 'package:flutter_cashfree_pg_sdk/api/cftheme/cftheme.dart';
 import 'package:flutter_cashfree_pg_sdk/utils/cfenums.dart';
 import 'package:flutter_cashfree_pg_sdk/utils/cfexceptions.dart';
-import 'package:http/http.dart' as http;
-import 'package:restaurant/models/payment_model/cashfree_model.dart';
-import 'package:restaurant/models/user_model.dart';
+import 'package:restaurant/services/api_config.dart';
+import 'package:restaurant/services/api_service.dart';
 
 class CashfreeService {
   final CFPaymentGatewayService _gateway = CFPaymentGatewayService();
+  String? lastErrorMessage;
 
-  Future<Map<String, String>?> createOrder({
-    required Cashfree cashfree,
-    required UserModel userModel,
-    required double amount,
-    required String paymentDesc,
+  Future<Map<String, dynamic>?> createOrder({
+    required Map<String, dynamic> createPayload,
   }) async {
+    lastErrorMessage = null;
     try {
-      final baseUrl = cashfree.isSandbox == true ? "https://sandbox.cashfree.com/pg/orders" : "https://api.cashfree.com/pg/orders";
-
-      String phone = (userModel.phoneNumber ?? "").replaceAll(RegExp(r'[^0-9]'), '');
-      if (phone.isEmpty) phone = "9999999999";
-      if (phone.length > 10 && phone.startsWith('91')) {
-        phone = phone.substring(phone.length - 10);
-      }
-
-      final customerId = (userModel.id ?? "guest").replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-      final orderId = "ord_${DateTime.now().millisecondsSinceEpoch}";
-
-      final response = await http.post(
-        Uri.parse(baseUrl),
-        headers: {
-          "x-client-id": cashfree.clientId ?? "",
-          "x-client-secret": cashfree.clientSecret ?? "",
-          "x-api-version": "2025-01-01",
-          "Content-Type": "application/json",
-          "Accept": "application/json",
-        },
-        body: jsonEncode({
-          "order_id": orderId,
-          "order_amount": double.parse(amount.toStringAsFixed(2)),
-          "order_currency": "INR",
-          "order_note": paymentDesc,
-          "customer_details": {
-            "customer_id": customerId,
-            "customer_email": userModel.email ?? "customer@example.com",
-            "customer_name": userModel.fullName().isNotEmpty ? userModel.fullName() : "Customer",
-            "customer_phone": phone,
-          },
-        }),
-      );
-
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        final data = jsonDecode(response.body);
+      final response = await ApiService().post(ApiConfig.paymentCreate, createPayload);
+      if (ApiService().isSuccess(response)) {
+        final data = ApiService().parseResponse(response);
         return {
-          "order_id": data["order_id"]?.toString() ?? orderId,
-          "payment_session_id": data["payment_session_id"]?.toString() ?? "",
+          "order_id": data["gatewayOrderId"]?.toString() ?? "",
+          "payment_session_id": data["paymentSessionId"]?.toString() ?? "",
+          "sandbox": data["sandbox"] == true,
         };
       }
-
-      final error = jsonDecode(response.body);
-      throw Exception(error["message"] ?? response.body);
+      final msg = ApiService().getErrorMessage(response);
+      lastErrorMessage = msg;
+      log("Cashfree backend createOrder error: $msg");
+      return null;
     } catch (e) {
-      print("Cashfree createOrder error: $e");
+      lastErrorMessage = "Unable to connect to payment server. Please try again.";
+      log("Cashfree createOrder error: $e");
       return null;
     }
   }
 
-  /// Opens Cashfree Web Checkout with all methods (UPI, card, net banking, wallet, etc.).
+  /// Confirms payment via backend /payments/cashfree/verify (returns true only when PAID).
+  Future<bool> verifyOrderPaid({
+    required String orderId,
+    int maxAttempts = 10,
+  }) async {
+    if (orderId.trim().isEmpty) return false;
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        final response = await ApiService().post(
+          ApiConfig.paymentVerify,
+          {"gatewayOrderId": orderId.trim()},
+        );
+        if (ApiService().isSuccess(response)) {
+          final data = ApiService().parseResponse(response);
+          final status = (data["status"] ?? "").toString().toUpperCase();
+          log("Cashfree verify attempt ${attempt + 1}: order=$orderId status=$status");
+          if (status == "PAID") return true;
+          if (status == "EXPIRED" ||
+              status == "TERMINATED" ||
+              status == "CANCELLED" ||
+              status == "FAILED") {
+            return false;
+          }
+        } else {
+          log("Cashfree verify HTTP ${response.statusCode}: ${response.body}");
+        }
+      } catch (e) {
+        log("Cashfree verifyOrderPaid error: $e");
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+    }
+    return false;
+  }
+
+  /// Opens Cashfree Web Checkout via backend session creation and verification.
   Future<bool> startCheckoutPayment({
-    required Cashfree cashfree,
-    required UserModel userModel,
-    required double amount,
-    required String paymentDesc,
+    required Map<String, dynamic> createPayload,
     required void Function(String orderId) onSuccess,
     required void Function(String message) onError,
+    void Function()? onVerifying,
   }) async {
     try {
-      if ((cashfree.clientId ?? "").isEmpty || (cashfree.clientSecret ?? "").isEmpty) {
-        onError("Cashfree credentials missing. Please configure cashfree_settings in Firebase.");
+      final order = await createOrder(createPayload: createPayload);
+
+      if (order == null ||
+          (order["order_id"]?.toString() ?? "").isEmpty ||
+          (order["payment_session_id"]?.toString() ?? "").isEmpty) {
+        onError(lastErrorMessage?.isNotEmpty == true ? lastErrorMessage! : "Unable to create Cashfree order. Please try again.");
         return false;
       }
 
-      final order = await createOrder(
-        cashfree: cashfree,
-        userModel: userModel,
-        amount: amount,
-        paymentDesc: paymentDesc,
-      );
-
-      if (order == null || (order["payment_session_id"] ?? "").isEmpty) {
-        onError("Unable to create Cashfree order. Please try again.");
-        return false;
-      }
+      final bool isSandbox = order["sandbox"] == true;
+      final String gatewayOrderId = order["order_id"].toString();
+      final String sessionId = order["payment_session_id"].toString();
 
       _gateway.setCallback(
-        (String orderId) => onSuccess(orderId),
+        (String orderId) {
+          Future<void>(() async {
+            onVerifying?.call();
+            final paid = await verifyOrderPaid(orderId: orderId);
+            if (paid) {
+              onSuccess(orderId);
+            } else {
+              onError("Payment not confirmed by Cashfree. Please check again after a moment.");
+            }
+          });
+        },
         (CFErrorResponse error, String orderId) => onError(error.getMessage() ?? "Payment failed"),
       );
 
       final session = CFSessionBuilder()
-          .setEnvironment(cashfree.isSandbox == true ? CFEnvironment.SANDBOX : CFEnvironment.PRODUCTION)
-          .setOrderId(order["order_id"]!)
-          .setPaymentSessionId(order["payment_session_id"]!)
+          .setEnvironment(isSandbox ? CFEnvironment.SANDBOX : CFEnvironment.PRODUCTION)
+          .setOrderId(gatewayOrderId)
+          .setPaymentSessionId(sessionId)
           .build();
 
       final theme = CFThemeBuilder()

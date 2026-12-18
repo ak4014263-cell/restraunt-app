@@ -997,16 +997,30 @@ class SubscriptionController extends GetxController {
   }
 
   Future<void> cashFreeMakePayment({required BuildContext context, required String amount, required String paymentDesc}) async {
+    final planId = selectedSubscriptionPlan.value.id ?? '';
+    if (planId.isEmpty) {
+      ShowToastDialog.showToast("Please select a subscription plan.");
+      return;
+    }
     ShowToastDialog.showLoader("Please wait");
     final started = await CashfreeService().startCheckoutPayment(
-      cashfree: cashfreeModel.value,
-      userModel: userModel.value,
-      amount: double.parse(double.parse(amount).toStringAsFixed(2)),
-      paymentDesc: paymentDesc,
-      onSuccess: (orderId) {
+      createPayload: {
+        'purpose': 'subscription',
+        'planId': planId,
+      },
+      onVerifying: () {
+        ShowToastDialog.showLoader("Verifying payment...");
+      },
+      onSuccess: (orderId) async {
+        final refreshed = await FireStoreUtils.getUserProfile(FireStoreUtils.getCurrentUid());
+        if (refreshed != null) {
+          userModel.value = refreshed;
+          Constant.userModel = refreshed;
+        }
         ShowToastDialog.closeLoader();
-        ShowToastDialog.showToast("Payment Successful!!");
-        placeOrder();
+        ShowToastDialog.showToast("Success! You’ve unlocked your subscription benefits starting today.");
+        final isFromProfile = Get.arguments != null;
+        VendorNavigation.goAfterPlan(userModel.value, isFromProfile: isFromProfile);
       },
       onError: (message) {
         ShowToastDialog.closeLoader();
