@@ -210,18 +210,18 @@ class OrderRingtoneService : Service() {
         }
 
         fun shouldRing(data: Map<String, String>, hasNotificationTitle: String?): Boolean {
-            val type = (data["type"] ?: "").lowercase()
-            if (type.contains("cancel") || type.contains("reject") || type.contains("complete")) {
-                return false
+            val type = (data["type"] ?: "").lowercase().trim()
+            if (type.isNotEmpty()) {
+                return type == "new_order_placed" ||
+                    type == "new_order" ||
+                    type == "new_delivery_order" ||
+                    type == "order_placed"
             }
-            if (data["play_ringtone"] == "true" &&
-                (type.contains("new_order") || type.contains("placed") || type.isEmpty())
-            ) {
+            if (data["play_ringtone"] == "true") {
                 return true
             }
-            if (type == "new_order" || type == "new_order_placed") return true
             val title = (data["title"] ?: hasNotificationTitle ?: "").lowercase()
-            return title.contains("new order") || title.contains("order placed") || title.contains("order received")
+            return title.contains("new order") || title.contains("order received")
         }
     }
 }

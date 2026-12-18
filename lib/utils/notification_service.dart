@@ -16,18 +16,20 @@ import 'package:restaurant/utils/preferences.dart';
 
 /// Channel with bundled 20s order_bell (Android ignores sound changes on old channels).
 const String kOrderAlertChannelId = 'tangzo_order_alerts_20s';
+/// Default notification channel for non-new-order updates (cancelled, driver arrived, payout, chat, etc.).
+const String kGeneralAlertChannelId = 'tangzo_general_alerts';
 
 bool _isOrderRingtoneMessage(RemoteMessage message) {
-  final type = (message.data['type']?.toString() ?? '').toLowerCase();
-  if (message.data['play_ringtone']?.toString() == 'true') return true;
-  if (type.contains('order_placed') ||
-      type.contains('new_order') ||
-      type.contains('schedule_order') ||
-      type.contains('dinein_placed') ||
-      type.contains('new_delivery_order')) {
-    return true;
+  final type = (message.data['type']?.toString() ?? '').toLowerCase().trim();
+  if (type.isNotEmpty) {
+    return type == 'new_order_placed' ||
+        type == 'new_order' ||
+        type == 'new_delivery_order' ||
+        type == 'order_placed';
   }
-  return false;
+  if (message.data['play_ringtone']?.toString() == 'true') return true;
+  final title = (message.data['title'] ?? message.notification?.title ?? '').toString().toLowerCase();
+  return title.contains('new order') || title.contains('order received');
 }
 
 @pragma('vm:entry-point')
@@ -50,36 +52,55 @@ Future<void> firebaseMessageBackgroundHandle(RemoteMessage message) async {
       ),
     );
     await _ensureOrderAlertChannel(plugin);
+    await _ensureGeneralAlertChannel(plugin);
+    final isNewOrder = _isOrderRingtoneMessage(message);
     final title = message.data['title']?.toString() ?? 'Tangzo';
-    final body = message.data['body']?.toString() ?? 'New order update';
+    final body = message.data['body']?.toString() ?? (isNewOrder ? 'New order update' : 'Notification');
     await plugin.show(
       id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
       title: title,
       body: body,
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          kOrderAlertChannelId,
-          'Tangzo Order Alerts',
-          channelDescription: 'High-priority order alerts with 20s sound',
-          importance: Importance.max,
-          priority: Priority.max,
-          playSound: true,
-          enableVibration: true,
-          sound: const RawResourceAndroidNotificationSound('order_bell'),
-          category: AndroidNotificationCategory.alarm,
-          visibility: NotificationVisibility.public,
-          // FLAG_INSISTENT: keep ringing until the restaurant reacts (stops by itself after 2 minutes).
-          additionalFlags: Int32List.fromList(<int>[4]),
-          timeoutAfter: 120000,
-        ),
-        iOS: const DarwinNotificationDetails(
-          presentAlert: true,
-          presentBadge: true,
-          presentSound: true,
-          sound: 'order_bell.caf',
-          interruptionLevel: InterruptionLevel.timeSensitive,
-        ),
-      ),
+      notificationDetails: isNewOrder
+          ? NotificationDetails(
+              android: AndroidNotificationDetails(
+                kOrderAlertChannelId,
+                'Tangzo Order Alerts',
+                channelDescription: 'High-priority order alerts with 20s sound',
+                importance: Importance.max,
+                priority: Priority.max,
+                playSound: true,
+                enableVibration: true,
+                sound: const RawResourceAndroidNotificationSound('order_bell'),
+                category: AndroidNotificationCategory.alarm,
+                visibility: NotificationVisibility.public,
+                // FLAG_INSISTENT: keep ringing until the restaurant reacts (stops by itself after 2 minutes).
+                additionalFlags: Int32List.fromList(<int>[4]),
+                timeoutAfter: 120000,
+              ),
+              iOS: const DarwinNotificationDetails(
+                presentAlert: true,
+                presentBadge: true,
+                presentSound: true,
+                sound: 'order_bell.caf',
+                interruptionLevel: InterruptionLevel.timeSensitive,
+              ),
+            )
+          : const NotificationDetails(
+              android: AndroidNotificationDetails(
+                kGeneralAlertChannelId,
+                'Tangzo General Notifications',
+                channelDescription: 'Order status updates, payouts, and messages',
+                importance: Importance.high,
+                priority: Priority.high,
+                playSound: true,
+                enableVibration: true,
+              ),
+              iOS: DarwinNotificationDetails(
+                presentAlert: true,
+                presentBadge: true,
+                presentSound: true,
+              ),
+            ),
       payload: jsonEncode(message.data),
     );
   } catch (e) {
@@ -96,6 +117,20 @@ Future<void> _ensureOrderAlertChannel(FlutterLocalNotificationsPlugin plugin) as
     playSound: true,
     enableVibration: true,
     sound: const RawResourceAndroidNotificationSound('order_bell'),
+  );
+  await plugin
+      .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+      ?.createNotificationChannel(channel);
+}
+
+Future<void> _ensureGeneralAlertChannel(FlutterLocalNotificationsPlugin plugin) async {
+  const channel = AndroidNotificationChannel(
+    kGeneralAlertChannelId,
+    'Tangzo General Notifications',
+    description: 'Order status updates, payouts, and messages',
+    importance: Importance.high,
+    playSound: true,
+    enableVibration: true,
   );
   await plugin
       .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
@@ -142,6 +177,7 @@ class NotificationService {
         },
       );
       await _ensureOrderAlertChannel(flutterLocalNotificationsPlugin);
+      await _ensureGeneralAlertChannel(flutterLocalNotificationsPlugin);
       setupInteractedMessage();
       // The alert shown while the app was closed belongs to the background engine: if the app was opened by
       // tapping it, show the new orders now.
@@ -245,30 +281,48 @@ class NotificationService {
     log('Message data: ${message.notification!.body.toString()}');
     try {
       await _ensureOrderAlertChannel(flutterLocalNotificationsPlugin);
-      final AndroidNotificationDetails notificationDetails = AndroidNotificationDetails(
-        kOrderAlertChannelId,
-        'Tangzo Order Alerts',
-        channelDescription: 'High-priority order alerts with 20s sound',
-        importance: Importance.max,
-        priority: Priority.max,
-        playSound: true,
-        enableVibration: true,
-        sound: const RawResourceAndroidNotificationSound('order_bell'),
-        category: AndroidNotificationCategory.alarm,
-        visibility: NotificationVisibility.public,
-        ticker: 'ticker',
-      );
-      const DarwinNotificationDetails darwinNotificationDetails = DarwinNotificationDetails(
-        presentAlert: true,
-        presentBadge: true,
-        presentSound: true,
-        sound: 'order_bell.caf',
-        interruptionLevel: InterruptionLevel.timeSensitive,
-      );
-      final NotificationDetails notificationDetailsBoth = NotificationDetails(
-        android: notificationDetails,
-        iOS: darwinNotificationDetails,
-      );
+      await _ensureGeneralAlertChannel(flutterLocalNotificationsPlugin);
+      final isNewOrder = _isOrderRingtoneMessage(message);
+      final NotificationDetails notificationDetailsBoth = isNewOrder
+          ? NotificationDetails(
+              android: AndroidNotificationDetails(
+                kOrderAlertChannelId,
+                'Tangzo Order Alerts',
+                channelDescription: 'High-priority order alerts with 20s sound',
+                importance: Importance.max,
+                priority: Priority.max,
+                playSound: true,
+                enableVibration: true,
+                sound: const RawResourceAndroidNotificationSound('order_bell'),
+                category: AndroidNotificationCategory.alarm,
+                visibility: NotificationVisibility.public,
+                ticker: 'ticker',
+              ),
+              iOS: const DarwinNotificationDetails(
+                presentAlert: true,
+                presentBadge: true,
+                presentSound: true,
+                sound: 'order_bell.caf',
+                interruptionLevel: InterruptionLevel.timeSensitive,
+              ),
+            )
+          : const NotificationDetails(
+              android: AndroidNotificationDetails(
+                kGeneralAlertChannelId,
+                'Tangzo General Notifications',
+                channelDescription: 'Order status updates, payouts, and messages',
+                importance: Importance.high,
+                priority: Priority.high,
+                playSound: true,
+                enableVibration: true,
+                ticker: 'ticker',
+              ),
+              iOS: DarwinNotificationDetails(
+                presentAlert: true,
+                presentBadge: true,
+                presentSound: true,
+              ),
+            );
       await flutterLocalNotificationsPlugin.show(
         id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
         title: message.notification!.title,
