@@ -153,6 +153,7 @@ class FireStoreUtils {
       final payload = <String, dynamic>{
         if (userModel.firstName != null) 'firstName': userModel.firstName,
         if (userModel.lastName != null) 'lastName': userModel.lastName,
+        if (userModel.email != null && userModel.email!.trim().isNotEmpty) 'email': userModel.email!.trim().toLowerCase(),
         if (userModel.profilePictureURL != null) 'profilePictureUrl': userModel.profilePictureURL,
         if (userModel.countryCode != null) 'countryCode': userModel.countryCode,
         if (userModel.countryISOCode != null) 'countryIsoCode': userModel.countryISOCode,

@@ -53,6 +53,10 @@ class EditProfileController extends GetxController {
 
       userModel.value.firstName = firstNameController.value.text.trim();
       userModel.value.lastName = lastNameController.value.text.trim();
+      final emailText = emailController.value.text.trim().toLowerCase();
+      userModel.value.email = emailText.isEmpty ? null : emailText;
+      final phoneText = phoneNumberController.value.text.trim();
+      userModel.value.phoneNumber = phoneText.isEmpty ? null : phoneText;
       userModel.value.profilePictureURL = profileImage.value;
 
       ok = await FireStoreUtils.updateUser(userModel.value);
